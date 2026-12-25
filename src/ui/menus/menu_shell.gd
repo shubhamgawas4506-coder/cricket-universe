@@ -223,28 +223,28 @@ func _build_3d_backdrop() -> void:
 	hero.set_anim(CricketPlayer3D.AnimState.BAT_STANCE)
 
 	bg_cam = Camera3D.new()
-	bg_cam.fov = 34.0
-	bg_cam.position = Vector3(3.1, 1.8, 5.2)
+	bg_cam.fov = 33.0
+	bg_cam.position = Vector3(1.15, 1.66, 4.7)
 	bg_viewport.add_child(bg_cam)
-	bg_cam.look_at_from_position(bg_cam.position, Vector3(-0.2, 1.05, 8.85), Vector3.UP)
+	bg_cam.look_at_from_position(bg_cam.position, Vector3(1.25, 1.00, 8.85), Vector3.UP)
 
 func _process(delta: float) -> void:
 	if visible and home_hub != null and home_hub.visible and bg_cam != null:
 		bg_orbit_time += delta * 0.22
-		var p := Vector3(sin(bg_orbit_time) * 3.8 + 1.2, 1.75 + sin(bg_orbit_time * 0.7) * 0.25, 4.6 + cos(bg_orbit_time) * 1.1)
+		var p := Vector3(sin(bg_orbit_time) * 0.45 + 1.15, 1.66 + sin(bg_orbit_time * 0.7) * 0.14, 4.7 + cos(bg_orbit_time) * 0.45)
 		bg_cam.position = p
-		bg_cam.look_at_from_position(p, Vector3(-0.2, 1.05, 8.85), Vector3.UP)
+		bg_cam.look_at_from_position(p, Vector3(1.25, 1.00, 8.85), Vector3.UP)
 
 func _build_home_hub(parent: Control) -> void:
 	home_hub = Control.new()
 	home_hub.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	parent.add_child(home_hub)
 
-	# Left Hero Match Banner + Feature Mode Cards Grid (leaving right third clear for 3D Stadium + Featured Player!)
+	# Left Hero Match Banner + Feature Mode Cards Grid (leaving right 42% open for live 3D Stadium + Featured Player!)
 	var left_v := VBoxContainer.new()
 	left_v.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
-	left_v.offset_right = 810
-	left_v.add_theme_constant_override("separation", 10)
+	left_v.offset_right = 730
+	left_v.add_theme_constant_override("separation", 9)
 	home_hub.add_child(left_v)
 
 	# Top Hero Feature Card

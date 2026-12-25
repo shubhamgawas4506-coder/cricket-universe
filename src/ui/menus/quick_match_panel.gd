@@ -55,17 +55,17 @@ func _build_ui() -> void:
 
 	var root := VBoxContainer.new()
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation", 12)
+	root.add_theme_constant_override("separation", 7)
 	scroll.add_child(root)
 
 	# Header + Pool Switcher Pills
 	var hdr_row := HBoxContainer.new()
-	hdr_row.add_theme_constant_override("separation", 10)
+	hdr_row.add_theme_constant_override("separation", 8)
 	root.add_child(hdr_row)
 	var hdr := Label.new()
 	hdr.text = "MATCH DAY SETUP"
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.add_theme_font_size_override("font_size", 22)
+	hdr.add_theme_font_size_override("font_size", 20)
 	hdr.add_theme_color_override("font_color", UITheme.ACCENT_GOLD)
 	hdr_row.add_child(hdr)
 
@@ -80,7 +80,7 @@ func _build_ui() -> void:
 	for ci in range(3):
 		var cb := Button.new()
 		cb.text = cat_titles[ci]
-		cb.custom_minimum_size = Vector2(148, 36)
+		cb.custom_minimum_size = Vector2(142, 32)
 		var c_idx := ci
 		cb.pressed.connect(func() -> void: _select_category(c_idx))
 		hdr_row.add_child(cb)
@@ -88,14 +88,14 @@ func _build_ui() -> void:
 
 	# Format Selection Strip
 	var fmt_row := HBoxContainer.new()
-	fmt_row.add_theme_constant_override("separation", 8)
+	fmt_row.add_theme_constant_override("separation", 6)
 	root.add_child(fmt_row)
 	var fmt_names := ["5-Over", "T10", "T20", "ODI 50", "Test", "100-Ball", "Custom"]
 	fmt_btns.clear()
 	for fi in range(fmt_names.size()):
 		var fb := Button.new()
 		fb.text = fmt_names[fi]
-		fb.custom_minimum_size = Vector2(96, 40)
+		fb.custom_minimum_size = Vector2(92, 34)
 		var f_idx := fi
 		fb.pressed.connect(func() -> void: _select_format(f_idx))
 		fmt_row.add_child(fb)
@@ -104,50 +104,51 @@ func _build_ui() -> void:
 	custom_overs_spin = SpinBox.new()
 	custom_overs_spin.min_value = 1; custom_overs_spin.max_value = 50; custom_overs_spin.value = 8
 	custom_overs_spin.editable = false
-	custom_overs_spin.custom_minimum_size = Vector2(88, 38)
+	custom_overs_spin.custom_minimum_size = Vector2(84, 34)
 	fmt_row.add_child(custom_overs_spin)
 
 	# Head-to-Head Visual Team Cards
 	var vs_row := HBoxContainer.new()
-	vs_row.add_theme_constant_override("separation", 12)
+	vs_row.add_theme_constant_override("separation", 10)
 	root.add_child(vs_row)
 
 	var card_a := UITheme.make_card(Color("#0c182c"), UITheme.ACCENT_SKY)
 	card_a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vs_row.add_child(card_a)
 	var box_a := VBoxContainer.new()
-	box_a.add_theme_constant_override("separation", 6)
+	box_a.add_theme_constant_override("separation", 4)
 	card_a.add_child(box_a)
 	var head_a := HBoxContainer.new()
 	box_a.add_child(head_a)
 	team_a_flag = ColorRect.new()
-	team_a_flag.custom_minimum_size = Vector2(46, 32)
+	team_a_flag.custom_minimum_size = Vector2(40, 26)
 	team_a_stripe = ColorRect.new()
 	team_a_stripe.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-	team_a_stripe.custom_minimum_size = Vector2(0, 10)
+	team_a_stripe.custom_minimum_size = Vector2(0, 8)
 	team_a_flag.add_child(team_a_stripe)
 	head_a.add_child(team_a_flag)
 	team_a_name_lbl = Label.new()
 	team_a_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	team_a_name_lbl.add_theme_font_size_override("font_size", 18)
+	team_a_name_lbl.add_theme_font_size_override("font_size", 16)
 	head_a.add_child(team_a_name_lbl)
 	team_a_opt = OptionButton.new()
 	team_a_opt.item_selected.connect(func(_i: int) -> void: _update_preview())
 	box_a.add_child(team_a_opt)
 	team_a_stats_lbl = Label.new()
-	team_a_stats_lbl.add_theme_font_size_override("font_size", 13)
+	team_a_stats_lbl.add_theme_font_size_override("font_size", 12)
 	team_a_stats_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
 	box_a.add_child(team_a_stats_lbl)
 	var xi_a_btn := Button.new()
 	xi_a_btn.text = "Inspect Playing XI / Order"
-	xi_a_btn.custom_minimum_size = Vector2(0, 32)
+	xi_a_btn.custom_minimum_size = Vector2(0, 28)
+	xi_a_btn.add_theme_font_size_override("font_size", 12)
 	xi_a_btn.pressed.connect(func() -> void: _open_xi_modal(filtered_teams[team_a_opt.selected]))
 	box_a.add_child(xi_a_btn)
 
 	var vs_badge := Label.new()
 	vs_badge.text = "VS"
 	vs_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	vs_badge.add_theme_font_size_override("font_size", 24)
+	vs_badge.add_theme_font_size_override("font_size", 20)
 	vs_badge.add_theme_color_override("font_color", UITheme.ACCENT_GOLD)
 	vs_row.add_child(vs_badge)
 
@@ -155,44 +156,45 @@ func _build_ui() -> void:
 	card_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vs_row.add_child(card_b)
 	var box_b := VBoxContainer.new()
-	box_b.add_theme_constant_override("separation", 6)
+	box_b.add_theme_constant_override("separation", 4)
 	card_b.add_child(box_b)
 	var head_b := HBoxContainer.new()
 	box_b.add_child(head_b)
 	team_b_flag = ColorRect.new()
-	team_b_flag.custom_minimum_size = Vector2(46, 32)
+	team_b_flag.custom_minimum_size = Vector2(40, 26)
 	team_b_stripe = ColorRect.new()
 	team_b_stripe.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-	team_b_stripe.custom_minimum_size = Vector2(0, 10)
+	team_b_stripe.custom_minimum_size = Vector2(0, 8)
 	team_b_flag.add_child(team_b_stripe)
 	head_b.add_child(team_b_flag)
 	team_b_name_lbl = Label.new()
 	team_b_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	team_b_name_lbl.add_theme_font_size_override("font_size", 18)
+	team_b_name_lbl.add_theme_font_size_override("font_size", 16)
 	head_b.add_child(team_b_name_lbl)
 	team_b_opt = OptionButton.new()
 	team_b_opt.item_selected.connect(func(_i: int) -> void: _update_preview())
 	box_b.add_child(team_b_opt)
 	team_b_stats_lbl = Label.new()
-	team_b_stats_lbl.add_theme_font_size_override("font_size", 13)
+	team_b_stats_lbl.add_theme_font_size_override("font_size", 12)
 	team_b_stats_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
 	box_b.add_child(team_b_stats_lbl)
 	var xi_b_btn := Button.new()
 	xi_b_btn.text = "Inspect Opponent XI"
-	xi_b_btn.custom_minimum_size = Vector2(0, 32)
+	xi_b_btn.custom_minimum_size = Vector2(0, 28)
+	xi_b_btn.add_theme_font_size_override("font_size", 12)
 	xi_b_btn.pressed.connect(func() -> void: _open_xi_modal(filtered_teams[team_b_opt.selected]))
 	box_b.add_child(xi_b_btn)
 
 	# Stadium & Match Conditions Cards
 	var cond_row := HBoxContainer.new()
-	cond_row.add_theme_constant_override("separation", 12)
+	cond_row.add_theme_constant_override("separation", 10)
 	root.add_child(cond_row)
 
 	var st_card := UITheme.make_card()
 	st_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cond_row.add_child(st_card)
 	var st_box := VBoxContainer.new()
-	st_box.add_theme_constant_override("separation", 6)
+	st_box.add_theme_constant_override("separation", 4)
 	st_card.add_child(st_box)
 	stadium_opt = OptionButton.new()
 	stadium_ids.clear()
@@ -212,9 +214,9 @@ func _build_ui() -> void:
 	env_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cond_row.add_child(env_card)
 	var env_grid := GridContainer.new()
-	env_grid.columns = 2
-	env_grid.add_theme_constant_override("h_separation", 10)
-	env_grid.add_theme_constant_override("v_separation", 6)
+	env_grid.columns = 3
+	env_grid.add_theme_constant_override("h_separation", 8)
+	env_grid.add_theme_constant_override("v_separation", 4)
 	env_card.add_child(env_grid)
 
 	pitch_opt = OptionButton.new()

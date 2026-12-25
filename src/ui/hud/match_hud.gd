@@ -167,14 +167,14 @@ func _apply_control_layout() -> void:
 		joy_holder.offset_left = -196; joy_holder.offset_right = -18
 		joy_holder.offset_top = -222; joy_holder.offset_bottom = -16
 		shot_holder.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
-		shot_holder.offset_left = 18; shot_holder.offset_right = 335
+		shot_holder.offset_left = 18; shot_holder.offset_right = 380
 		shot_holder.offset_top = -225; shot_holder.offset_bottom = -14
 	else:
 		joy_holder.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 		joy_holder.offset_left = 18; joy_holder.offset_right = 196
 		joy_holder.offset_top = -222; joy_holder.offset_bottom = -16
 		shot_holder.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-		shot_holder.offset_left = -335; shot_holder.offset_right = -18
+		shot_holder.offset_left = -380; shot_holder.offset_right = -18
 		shot_holder.offset_top = -225; shot_holder.offset_bottom = -14
 
 func _build_top_broadcast_bar() -> void:
@@ -1051,7 +1051,7 @@ func _refresh_delivery_buttons(bowler: PlayerData) -> void:
 func _on_delivery_resolved(summary: Dictionary) -> void:
 	var ev: DeliveryEvent = summary["event"]
 	var t_lbl := str(summary.get("timing_label", ""))
-	delivery_meta_lbl.text = "%.0f km/h\n%s" % [ev.speed_kph, t_lbl]
+	delivery_meta_lbl.text = "%.0f km/h\n%s" % [ev.ball_speed_kmh, t_lbl]
 	if t_lbl != "":
 		timing_feedback_lbl.text = t_lbl
 		timing_feedback_timer = 1.8
@@ -1061,7 +1061,7 @@ func _on_delivery_resolved(summary: Dictionary) -> void:
 
 	var milestone := str(summary.get("milestone", ""))
 	if milestone == "HAT_TRICK":
-		_show_banner("HAT-TRICK!", Color("#ec4899"), "%s makes history!" % ev.bowler_id)
+		_show_banner("HAT-TRICK!", Color("#ec4899"), "Three wickets in three consecutive balls!")
 	elif ev.dismissal_type != DeliveryEvent.DismissalType.NONE:
 		_show_banner("WICKET!", UITheme.ACCENT_RED, DeliveryEvent.dismissal_name(ev.dismissal_type).to_upper())
 	elif milestone == "CENTURY":
@@ -1069,7 +1069,7 @@ func _on_delivery_resolved(summary: Dictionary) -> void:
 	elif milestone == "HALF_CENTURY":
 		_show_banner("HALF CENTURY! 50", UITheme.ACCENT_GOLD, "Classy fifty!")
 	elif ev.boundary_type == DeliveryEvent.BoundaryType.SIX:
-		_show_banner("MAXIMUM SIX!", UITheme.ACCENT_GOLD, "%.0f km/h • %s" % [ev.speed_kph, ev.shot_name.replace("_", " ")])
+		_show_banner("MAXIMUM SIX!", UITheme.ACCENT_GOLD, "%.0f km/h • %s" % [ev.ball_speed_kmh, ev.shot_name.replace("_", " ")])
 	elif ev.boundary_type == DeliveryEvent.BoundaryType.FOUR:
 		_show_banner("FOUR!", UITheme.ACCENT_EMERALD, ev.shot_name.replace("_", " "))
 	elif ev.extra_type == DeliveryEvent.ExtraType.NO_BALL:
