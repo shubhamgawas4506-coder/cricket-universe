@@ -34,8 +34,17 @@ static func _test_match_simulator_and_ai(t: TestAssert) -> void:
 	MatchSimulator.simulate_full_match(m, rng, CricketAI.Difficulty.PROFESSIONAL)
 	t.eq(m.phase, MatchState.Phase.COMPLETED, "Simulated 5-over match completes cleanly")
 	t.ok(m.innings_list.size() == 2, "Two innings recorded")
-	t.ok(m.innings_list[0].total_runs >= 10, "Realistic 5-over total (%d)" % m.innings_list[0].total_runs)
+	t.ok(m.innings_list[0].total_runs >= 20, "Realistic 5-over total (%d)" % m.innings_list[0].total_runs)
 	t.ok(m.result_text != "", "Result text populated: %s" % m.result_text)
+
+	var t20 := MatchState.new()
+	t20.format = MatchFormat.create_preset(MatchFormat.FormatType.T20)
+	t20.team_a = db.teams["int_ind_m"]
+	t20.team_b = db.teams["int_aus_m"]
+	MatchSimulator.simulate_full_match(t20, rng, CricketAI.Difficulty.PROFESSIONAL)
+	t.eq(t20.phase, MatchState.Phase.COMPLETED, "Simulated T20 match completes cleanly")
+	t.ok(t20.innings_list[0].total_runs >= 85, "Realistic T20 1st innings total (%d/%d)" % [t20.innings_list[0].total_runs, t20.innings_list[0].wickets])
+	t.ok(t20.innings_list[0].wickets < 10 or t20.innings_list[1].wickets < 10, "At least one T20 innings avoids 10-wicket collapse")
 
 static func _test_tournament_and_playoffs(t: TestAssert) -> void:
 	var db := WorldDatabase.create_default_database()
@@ -115,6 +124,16 @@ static func _test_local_storage_and_corruption_recovery(t: TestAssert) -> void:
 	t.ok(rec["recovered"], "Corruption detected and recovered automatically from .bak")
 	t.eq(rec["data"]["manager"], "Alpha", "Backup payload Alpha restored seamlessly")
 	LocalStorageManager.delete_save(key)
+
+	# Verify backward-compatible migration merges new setting defaults onto legacy v1.0 settings
+	var skey := "unit_test_legacy_settings"
+	LocalStorageManager.delete_save(skey)
+	LocalStorageManager.save_atomic(skey, {"graphics_preset": 1, "master_volume": 0.42})
+	var srec := LocalStorageManager.load_with_recovery(skey, LocalStorageManager.default_settings())
+	t.eq(int(srec["data"]["graphics_preset"]), 1, "Legacy graphics_preset value preserved on upgrade")
+	t.eq(str(srec["data"]["camera_preset"]), "BAT_FRONT_FACING", "New camera_preset default injected during upgrade")
+	t.eq(str(srec["data"]["control_preset"]), "ADVANCED", "New control_preset default injected during upgrade")
+	LocalStorageManager.delete_save(skey)
 
 static func _test_fielding_powerplay_cap(t: TestAssert) -> void:
 	var raw := FieldEngine.get_preset_positions("DEATH_PROTECT", PlayerData.Hand.RIGHT, 65.0)

@@ -1,30 +1,40 @@
-# Cricket Universe — 3D Offline Android Cricket Simulation
+# Cricket Universe — Offline 3D Android Cricket Simulation (v2.0.0 AAA Overhaul)
 
-## Direct Android APK Download (v1.0.0)
-- **Direct 1-Tap APK Download (26 MB):** [Download cricket-universe-v1.0-arm64.apk](https://github.com/shubhamgawas4506-coder/cricket-universe/raw/main/releases/cricket-universe-v1.0-arm64.apk)
-- **View APK File on GitHub:** [releases/cricket-universe-v1.0-arm64.apk](https://github.com/shubhamgawas4506-coder/cricket-universe/blob/main/releases/cricket-universe-v1.0-arm64.apk)
-
-### Install on Android
-1. Tap one of the APK download links above on your Android phone (`arm64-v8a`, Android 7.0+ / API 24+).
-2. Open the downloaded `.apk` file (allow **Install unknown apps** for your browser/Files app if prompted).
-3. Launch **Cricket Universe** — 100% offline, no login, no ads, no internet required.
+## Direct Android APK Download (v2.0.0)
+- **Direct 1-Tap APK Download (26 MB, ARM64):** [Download cricket-universe-v2.0-arm64.apk](https://github.com/shubhamgawas4506-coder/cricket-universe/raw/v2.0.0/releases/cricket-universe-v2.0-arm64.apk)
+- **Browse Release Package on GitHub:** [releases/cricket-universe-v2.0-arm64.apk](https://github.com/shubhamgawas4506-coder/cricket-universe/blob/v2.0.0/releases/cricket-universe-v2.0-arm64.apk)
+- **Install Steps:** Tap download on Android (`arm64-v8a`, Android 7.0+ / API 24+), allow unknown-app install from your browser/Files app, and launch — 100% offline, zero ads, zero logins, and zero network permissions.
 
 ---
 
-## Key Features Implemented
-- **100% Offline Architecture:** No login, no backend, no ads, no internet or broad storage permissions required. All settings, teams, careers, tournaments, and match saves live locally inside `user://saves/` (`Application.persistentDataPath` equivalent).
-- **Realistic 3D Cricket Grounds & Players:** Procedural 3D stadium with mowing-stripe grass shader, 30-yard circle, 22-yard pitch wear & crease shader, boundary cushions, sightscreens, 4 floodlight towers, Day/Evening/Night sky presets, GPU-instanced animated crowd, and articulated 3D cricket players (batting pads, helmet, grill, gloves, willow bat, keeper gear, team kits).
-- **120 Hz Sub-Stepped Ball Physics:** Gravity, quadratic aerodynamic drag, wind vector, conventional & reverse swing, Magnus spin drift/dip, pitch surface restitution/friction (Flat, Green, Dusty, Hard, Damp), continuous swept collision detection against bat/stumps/pads, and 3D DRS Hawk-Eye trajectory projection.
-- **Complete Cricket Rules Engine:** Test, ODI, T20, T10, 5-Over, 100-Ball, and Custom-Over formats; all dismissals (Bowled, Caught, LBW, Run Out, Stumped, Hit Wicket, Retired); extras (Wide, No-Ball + Free Hit, Bye, Leg-Bye); powerplays; bowler quotas; follow-on & declarations; Super Over tie-breaker; ICC Net Run Rate; full scorecards.
-- **48 International Squads + 24 Franchise Teams + 10 Stadiums:** Men's and Women's teams across 24 international nations plus 8 global franchise leagues, with offline Roster Editor & JSON import/export.
-- **Game Modes:** Quick Match, Career Mode (3 local save slots, Domestic -> Franchise -> International, training, milestones), Tournaments & Playoffs, Franchise Mega Auction, Team Manager, 3D Practice Drills (Batting/Bowling/Fielding), Statistics & Rankings, Kit Customization, Graphics & Performance Settings.
-- **Offline Audio & Commentary:** Procedural PCM sound synthesis (`AudioStreamWAV`) for bat cracks, stump rattles, crowd cheers, and UI clicks, plus dynamic event-based commentary.
+## Live Rendered Screenshots (`1280×720` OpenGL3)
 
-## Running Automated Tests
+| AAA 3D Main Menu | Visual Match Setup |
+|---|---|
+| ![Main Menu](docs/screenshots/01_aaa_main_menu.png) | ![Match Setup](docs/screenshots/02_visual_match_setup.png) |
+| **Front-Facing Batter Cam + Cricket 24 Controls** | **Floodlight Night Stadium Showcase** |
+| ![Gameplay HUD](docs/screenshots/03_front_batter_controls_hud.png) | ![Night Stadium](docs/screenshots/04_night_stadium_showcase.png) |
+
+---
+
+## Highlights Overhauled in v2.0.0
+- **Multi-Angle Broadcast Camera System (`CricketCameraRig`):** Unobstructed **Front-Facing Batter Camera** (default batting view showing batter stance, footwork, helmet, and incoming ball trajectory), Behind Batter, Left-Side, Right-Side, Bowler View, TV Broadcast, Dynamic Ball Follow, Cinematic Flyover/Celebrations, 5-angle Slow-Motion Replays, and live Height/Distance/Zoom sliders.
+- **Cricket 24-Inspired Mobile Touch Controls (`CricketJoystick`, `MatchHUD`):** Radial wagon-wheel directional joystick + full-screen swipe zone, curved shot buttons (**DEFEND**, **PLAY SHOT**, **LOFT SIX**, **SWEEP/SCOOP**), Footwork (`FRONT`/`BACK`), contextual `RUN`/`CANCEL`, pitch spot map + **Over/Around Wicket**, manual/auto fielding controls, Left-Handed mirror layout, Classic/Advanced presets, and adjustable sensitivity.
+- **Sculpted 3D Players & Tiered Stadiums (`CharacterMeshBuilder`, `CricketStadium3D`):** Lofted anatomical meshes with spherical deltoid/elbow/knee joints, team jersey knit weave, English willow bat profile, titanium helmet grill, cross-cut mowed turf shader, smooth bilinear clay pitch shader, stepped 5-tier open bowl, pavilion, dugouts, dual Jumbotrons, Day/Evening/Night skies, and 3,000 terraced spectators.
+- **Broadcast UI, Showcase Mode & Audio:** Live 3D Evening Stadium Menu backdrop, Visual Team Setup cards (`IND` vs `AUS` default, Playing XI inspector, Coin Toss modal), animated TV broadcast banners (`FOUR`, `SIX`, `WICKET`, `NO BALL`, `HALF CENTURY`, `CENTURY`, `HAT-TRICK`), 8-chapter real-engine **Showcase Mode**, and 5 independent `AudioServer` buses (`Master`, `Music`, `SFX`, `Crowd`, `Commentary`).
+- **Offline Simulation & Complete Modes:** 72 teams (Men's & Women's 24 international nations + 24 global franchises across 8 leagues), Career Mode, Tournaments, Franchise Mega Auction, Team Manager, Practice Arena, Statistics, Custom Kits, and checksum-protected atomic local saves with schema migration (`user://saves/`).
+
+---
+
+## Verification & Documentation
+- [Controls Guide](docs/CONTROLS.md)
+- [Software Architecture](docs/ARCHITECTURE.md)
+- [Android APK Build Guide](docs/BUILD_ANDROID.md)
+- [Asset Licenses Ledger](docs/ASSET_LICENSES.md)
+- [Changelog](CHANGELOG.md) | [Development Progress Tracker](PROGRESS.md) | [Audit Report](docs/AUDIT_REPORT.md)
+
+### Run Automated Tests (`145/145` Assertions Verified)
 ```bash
-godot4 --headless --import --path .
+godot4 --headless --import --path . --quit
 godot4 --headless --path . -s res://tests/run_tests.gd
 ```
-
-## Building the Standalone Android APK
-See [docs/BUILD_ANDROID.md](docs/BUILD_ANDROID.md) for complete headless export, signing, and installation commands.

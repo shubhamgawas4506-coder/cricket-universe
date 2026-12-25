@@ -40,26 +40,29 @@ All 3D gameplay uses real-world cricket metric dimensions (`1 unit = 1 meter`):
 cricket-universe/
 ├── src/
 │   ├── core/                     # 100% Rendering-Independent Simulation & Data
-│   │   ├── data/                 # Data schemas, TeamDB, PlayerModel, StadiumData, MatchConfig
-│   │   ├── rules/                # CricketRulesEngine, MatchState, Scorecard, Formats, Innings
-│   │   ├── physics/              # BallPhysicsEngine (120Hz sub-stepped, Magnus, drag, bounce, swept bat/stump collisions)
-│   │   ├── ai/                   # Utility AI for Batsmen, Bowlers, Captains, Fielders (5 difficulty tiers)
-│   │   ├── modes/                # TournamentEngine, LeagueScheduler, AuctionEngine, CareerEngine, MatchSimulator
-│   │   ├── storage/              # LocalStorageManager (atomic save, .bak recovery, checksum, versioning, JSON export/import)
-│   │   └── audio/                # Procedural offline audio & event-based text/TTS/SFX commentary cues
+│   │   ├── data/                 # Data schemas, WorldDatabase, TeamData, PlayerData
+│   │   ├── rules/                # CricketRulesEngine, MatchState, MatchFormat, DeliveryEvent
+│   │   ├── physics/              # BallPhysicsEngine (120Hz sub-stepped), FieldEngine, PitchConditions
+│   │   ├── ai/                   # Utility AI for Batsmen, Bowlers, Captains, Fielders (5 difficulties)
+│   │   ├── modes/                # TournamentEngine, AuctionEngine, CareerEngine, MatchSimulator
+│   │   ├── storage/              # LocalStorageManager (atomic save, .bak recovery, checksum, schema migration)
+│   │   └── audio/                # SoundAndCommentary (PCM WAV synthesis, 5 AudioServer buses, dynamic commentary)
 │   ├── scene/                    # 3D Presentation & Interactive Gameplay Layer
-│   │   ├── stadium/              # Procedural 3D stadium, pitch wear shader, outfield mowing stripes, stands, floodlights, crowd
-│   │   ├── players/              # Articulated 3D cricket humanoid rig, gear (helmet, pads, gloves, bat), procedural animations
-│   │   ├── ball/                 # 3D cricket ball mesh (red/white/pink with seam rotation), trail & pitch marker FX
-│   │   ├── camera/               # Broadcast camera, Bowling follow cam, Batting cam, Fielding cam, Replay & Ball-tracking cam
-│   │   └── match_controller.gd   # Orchestrates ball-by-ball loop, slow-mo replays, DRS Hawk-Eye review, weather & dew
+│   │   ├── stadium/              # CricketStadium3D, outfield_grass.gdshader, pitch_surface.gdshader
+│   │   ├── players/              # CharacterMeshBuilder (SurfaceTool lofted anatomy), CricketPlayer3D
+│   │   ├── ball/                 # CricketBall3D, seam rotation, trajectory marker
+│   │   ├── camera/               # CricketCameraRig (Front-Facing default, Side Left/Right, Broadcast, Replay, Cinematics)
+│   │   ├── match_3d_world.gd     # Orchestrates ball-by-ball loop, physics, animations, slow-mo replays, DRS
+│   │   ├── showcase_director.gd  # 8-chapter interactive real-engine Showcase Mode
+│   │   └── main_boot.gd          # Boot sequence, Menu music, settings & Android back-button handler
 │   └── ui/                       # Touch-First Landscape Mobile UI
-│       ├── theme/                # Cohesive dark sports-broadcast theme, typography, shared components
-│       ├── menus/                # Main Menu, Quick Match, Team/Squad Editor, Tournaments, Career, Auction, Manager, Practice, Stats, Settings
-│       └── hud/                  # Broadcast scoreboard, batting swipe/wheel HUD, bowling pitch-map & meters, field radar, pause/DRS/scorecard overlays
-├── data/                         # Bundled JSON databases (24+ international men's/women's nations, 8+ global franchise leagues, stadiums)
-├── tests/                        # Automated headless GDScript test suites (rules, physics, AI, tournament, auction, career, storage)
-└── docs/                         # Architecture, Build Guide, Asset Licenses
+│       ├── theme/                # Dark broadcast gold/emerald theme & card primitives
+│       ├── menus/                # MenuShell (Live 3D stadium + Hero backdrop), QuickMatchPanel, Career, Tournaments, Auction, Settings
+│       └── hud/                  # CricketJoystick (radial wagon wheel), MatchHUD (Broadcast scorebug, pop banners, Replay/Camera modals)
+├── data/                         # Bundled team/stadium schemas (72 teams, 10 stadiums)
+├── tests/                        # Automated headless GDScript test suites (145 assertions)
+├── releases/                     # Versioned release APK artifacts (excluded from .pck via export_presets.cfg)
+└── docs/                         # Architecture, Controls, Build Guide, Asset Licenses, Audit Report, Screenshots
 ```
 
 ### Strict Dependency Rule

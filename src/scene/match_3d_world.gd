@@ -43,6 +43,14 @@ var fielder_slots: Array[Dictionary] = [] # [{id, player, pos: Vector2, is_keepe
 var sfx_bat: AudioStreamPlayer
 var sfx_stump: AudioStreamPlayer
 var sfx_crowd: AudioStreamPlayer
+var sfx_catch: AudioStreamPlayer
+var sfx_footsteps: AudioStreamPlayer
+var sfx_umpire: AudioStreamPlayer
+var sfx_crowd_bed: AudioStreamPlayer
+var wav_bat_sweet: AudioStreamWAV
+var wav_bat_loft: AudioStreamWAV
+var wav_bat_edge: AudioStreamWAV
+var wav_bat_defend: AudioStreamWAV
 
 var live_phase: int = LivePhase.IDLE
 var sim_ball: BallPhysicsEngine.BallSimState = BallPhysicsEngine.BallSimState.new()
@@ -114,17 +122,54 @@ func _ensure_initialized() -> void:
 	_setup_audio()
 
 func _setup_audio() -> void:
+	SoundAndCommentary.ensure_audio_buses()
+	wav_bat_sweet = SoundAndCommentary.generate_bat_impact_wav("SWEET", 1.0)
+	wav_bat_loft = SoundAndCommentary.generate_bat_impact_wav("LOFT", 1.0)
+	wav_bat_edge = SoundAndCommentary.generate_bat_impact_wav("EDGE", 1.0)
+	wav_bat_defend = SoundAndCommentary.generate_bat_impact_wav("DEFEND", 0.9)
+
 	sfx_bat = AudioStreamPlayer.new()
-	sfx_bat.stream = SoundAndCommentary.generate_bat_crack_wav(1.0)
+	sfx_bat.stream = wav_bat_sweet
+	sfx_bat.bus = "SFX"
 	add_child(sfx_bat)
 
 	sfx_stump = AudioStreamPlayer.new()
 	sfx_stump.stream = SoundAndCommentary.generate_stump_rattle_wav()
+	sfx_stump.bus = "SFX"
 	add_child(sfx_stump)
 
 	sfx_crowd = AudioStreamPlayer.new()
 	sfx_crowd.stream = SoundAndCommentary.generate_crowd_cheer_wav(true)
+	sfx_crowd.bus = "Crowd"
 	add_child(sfx_crowd)
+
+	sfx_catch = AudioStreamPlayer.new()
+	sfx_catch.stream = SoundAndCommentary.generate_catch_glove_wav()
+	sfx_catch.bus = "SFX"
+	add_child(sfx_catch)
+
+	sfx_footsteps = AudioStreamPlayer.new()
+	sfx_footsteps.stream = SoundAndCommentary.generate_footsteps_turf_wav()
+	sfx_footsteps.bus = "SFX"
+	add_child(sfx_footsteps)
+
+	sfx_umpire = AudioStreamPlayer.new()
+	sfx_umpire.stream = SoundAndCommentary.generate_umpire_call_wav(false)
+	sfx_umpire.bus = "Commentary"
+	add_child(sfx_umpire)
+
+	sfx_crowd_bed = AudioStreamPlayer.new()
+	sfx_crowd_bed.stream = SoundAndCommentary.generate_crowd_bed_loop_wav()
+	sfx_crowd_bed.bus = "Crowd"
+	sfx_crowd_bed.volume_db = -8.0
+	sfx_crowd_bed.autoplay = true
+	add_child(sfx_crowd_bed)
+
+var preferred_batting_cam: int = CricketCameraRig.CamMode.BAT_FRONT_FACING
+var bowler_over_wicket: bool = true
+var consecutive_wickets: int = 0
+var partnership_runs: int = 0
+var partnership_balls: int = 0
 
 func start_match_view(
 	p_state: MatchState,
@@ -132,7 +177,8 @@ func start_match_view(
 	p_user_team_id: String,
 	p_graphics: int = 2,
 	p_practice: bool = false,
-	p_practice_kind: String = "BATTING"
+	p_practice_kind: String = "BATTING",
+	p_play_intro: bool = false
 ) -> void:
 	_ensure_initialized()
 	match_state = p_state
@@ -141,6 +187,9 @@ func start_match_view(
 	graphics_preset = p_graphics
 	is_practice_mode = p_practice
 	practice_kind = p_practice_kind
+	consecutive_wickets = 0
+	partnership_runs = 0
+	partnership_balls = 0
 
 	stadium.configure_match(
 		stadium_data,
@@ -153,23 +202,45 @@ func start_match_view(
 	)
 	ball_3d.set_ball_color(match_state.format.ball_color)
 	_sync_players_and_field()
-	prepare_next_ball()
+	if p_play_intro:
+		live_phase = LivePhase.IDLE
+		cam_rig.snap_to_mode(CricketCameraRig.CamMode.CINEMATIC_FLYOVER)
+	else:
+		prepare_next_ball()
 
 func set_graphics_preset(preset: int) -> void:
 	graphics_preset = preset
 	if stadium != null:
 		stadium.apply_graphics_preset(preset)
 
+func set_camera_mode(cam_mode: int) -> void:
+	if cam_rig == null:
+		return
+	if cam_mode in CricketCameraRig.BATTING_CAMERA_MODES:
+		preferred_batting_cam = cam_mode
+		cam_rig.preferred_batting_mode = cam_mode
+	cam_rig.set_mode(cam_mode)
+
 func set_camera_preference(cam_name: String) -> void:
 	if cam_rig == null:
 		return
 	match cam_name:
-		"BATSMAN":
-			cam_rig.set_mode(CricketCameraRig.CamMode.BATSMAN_CLOSE)
-		"BOWLER":
-			cam_rig.set_mode(CricketCameraRig.CamMode.BOWLING_AIM)
+		"BAT_FRONT_FACING", "FRONT_BATTER":
+			set_camera_mode(CricketCameraRig.CamMode.BAT_FRONT_FACING)
+		"BAT_BEHIND", "BATSMAN", "BEHIND_BATTER":
+			set_camera_mode(CricketCameraRig.CamMode.BAT_BEHIND)
+		"SIDE_LEFT":
+			set_camera_mode(CricketCameraRig.CamMode.SIDE_LEFT)
+		"SIDE_RIGHT":
+			set_camera_mode(CricketCameraRig.CamMode.SIDE_RIGHT)
+		"BOWLER", "BOWLER_CAM":
+			set_camera_mode(CricketCameraRig.CamMode.BOWLER_CAM)
 		_:
-			cam_rig.set_mode(CricketCameraRig.CamMode.BROADCAST)
+			set_camera_mode(CricketCameraRig.CamMode.BROADCAST)
+
+func set_camera_adjustments(h: float, d: float, z: float) -> void:
+	if cam_rig != null:
+		cam_rig.set_user_adjustments(h, d, z)
 
 func is_user_batting() -> bool:
 	if is_practice_mode:
@@ -202,16 +273,21 @@ func _sync_players_and_field() -> void:
 
 	striker_3d.configure(striker, bat_team, CricketPlayer3D.EquipMode.BATTER, is_whites)
 	var hand_sign := -1.0 if (striker != null and striker.batting_hand == PlayerData.Hand.LEFT) else 1.0
-	striker_3d.position = Vector3(-0.26 * hand_sign, 0.0, 9.02)
+	striker_3d.position = Vector3(-0.34 * hand_sign, 0.0, 9.02)
 	striker_3d.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 
 	non_striker_3d.configure(non_striker, bat_team, CricketPlayer3D.EquipMode.BATTER, is_whites)
-	non_striker_3d.position = Vector3(0.85, 0.0, -8.84)
+	var ns_side := 1.18 if (bowler != null and bowler.is_left_arm_bowler()) else -1.18
+	non_striker_3d.position = Vector3(ns_side, 0.0, -8.84)
 	non_striker_3d.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	non_striker_3d.set_anim(CricketPlayer3D.AnimState.IDLE)
+	if cam_rig != null:
+		cam_rig.non_striker_x = ns_side
+		cam_rig.batter_hand_sign = hand_sign
 
 	bowler_3d.configure(bowler, bowl_team, CricketPlayer3D.EquipMode.BOWLER, is_whites)
-	var arm_side := -0.35 if (bowler != null and bowler.is_left_arm_bowler()) else 0.35
-	bowler_3d.position = Vector3(arm_side, 0.0, -17.0)
+	var arm_side := -0.45 if (bowler != null and bowler.is_left_arm_bowler()) else 0.45
+	bowler_3d.position = Vector3(arm_side, 0.0, -17.5)
 	bowler_3d.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 
 	keeper_3d.configure(keeper, bowl_team, CricketPlayer3D.EquipMode.KEEPER, is_whites)
@@ -297,9 +373,12 @@ func prepare_next_ball() -> void:
 	last_can_drs = false
 	replay_frames.clear()
 
+	var inn_st := match_state.get_batting_team().get_player(inn.get_striker_id())
+	cam_rig.batter_hand_sign = -1.0 if (inn_st != null and inn_st.batting_hand == PlayerData.Hand.LEFT) else 1.0
+
 	if is_user_bowling():
 		live_phase = LivePhase.AIM_BOWLING
-		cam_rig.set_mode(CricketCameraRig.CamMode.BOWLING_AIM)
+		cam_rig.set_mode(CricketCameraRig.CamMode.BOWLER_CAM)
 		ball_3d.show_pitch_marker(Vector2(planned_target_pos.x, planned_target_pos.z), Color(0.20, 0.90, 0.45, 0.85))
 		var bowl_team := match_state.get_bowling_team()
 		var bowler := bowl_team.get_player(inn.current_bowler_id)
@@ -317,7 +396,7 @@ func prepare_next_ball() -> void:
 		planned_target_pos = plan["target_pos"]
 		planned_speed_norm = float(plan["speed_norm"])
 		ball_3d.hide_pitch_marker()
-		cam_rig.set_mode(CricketCameraRig.CamMode.BROADCAST)
+		cam_rig.set_mode(preferred_batting_cam)
 		live_phase = LivePhase.BOWLER_RUNUP
 		phase_timer = 0.0
 		bowler_3d.set_anim(CricketPlayer3D.AnimState.BOWL_RUNUP)
@@ -325,6 +404,16 @@ func prepare_next_ball() -> void:
 	state_updated.emit(match_state)
 
 # --- User Controls API ---
+func set_bowler_over_wicket(is_over: bool) -> void:
+	bowler_over_wicket = is_over
+	var inn := match_state.get_current_innings()
+	if inn == null:
+		return
+	var bowler := match_state.get_bowling_team().get_player(inn.current_bowler_id)
+	var is_left := (bowler != null and bowler.is_left_arm_bowler())
+	var side_sign := (-1.0 if is_left else 1.0) * (1.0 if bowler_over_wicket else -1.0)
+	bowler_3d.position.x = 0.45 * side_sign
+
 func set_user_bowling_target(x_norm: float, z_norm: float) -> void:
 	# x_norm in [-1, 1] -> [-0.65, 0.65], z_norm in [0, 1] -> [-1.0 .. 8.8]
 	planned_target_pos.x = clampf(x_norm * 0.65, -0.75, 0.75)
@@ -338,12 +427,12 @@ func set_user_delivery_type(dtype: int) -> void:
 func launch_user_delivery(accuracy_quality: float, speed_power: float) -> void:
 	if live_phase != LivePhase.AIM_BOWLING:
 		return
-	var scatter := lerpf(0.38, 0.03, clampf(accuracy_quality, 0.0, 1.0))
+	var scatter := lerpf(0.36, 0.03, clampf(accuracy_quality, 0.0, 1.0))
 	planned_target_pos.x += rng.randf_range(-scatter * 0.5, scatter * 0.5)
-	planned_target_pos.z = clampf(planned_target_pos.z + rng.randf_range(-scatter * 2.5, scatter * 2.5), -1.2, 9.2)
+	planned_target_pos.z = clampf(planned_target_pos.z + rng.randf_range(-scatter * 2.4, scatter * 2.4), -1.2, 9.2)
 	planned_speed_norm = lerpf(0.75, 1.04, clampf(speed_power, 0.0, 1.0))
 	ball_3d.hide_pitch_marker()
-	cam_rig.set_mode(CricketCameraRig.CamMode.BROADCAST)
+	cam_rig.set_mode(CricketCameraRig.CamMode.BOWLER_CAM)
 	live_phase = LivePhase.BOWLER_RUNUP
 	phase_timer = 0.0
 	bowler_3d.set_anim(CricketPlayer3D.AnimState.BOWL_RUNUP)
@@ -357,29 +446,36 @@ func set_user_batting_foot(foot: String) -> void:
 func set_user_batting_loft(loft: bool) -> void:
 	user_shot_loft = loft
 
-func trigger_user_bat_swing(dir_xz: Vector2) -> void:
+func trigger_user_bat_swing(dir_xz: Vector2, shot_override: String = "") -> void:
 	if not is_user_batting() or user_swing_triggered:
 		return
 	if live_phase != LivePhase.BALL_IN_FLIGHT and live_phase != LivePhase.BOWLER_RUNUP:
 		return
-	if live_phase == LivePhase.BOWLER_RUNUP and phase_timer < 0.75:
+	if live_phase == LivePhase.BOWLER_RUNUP and phase_timer < 0.72:
 		return
 
 	user_swing_triggered = true
 	var d := dir_xz.normalized() if dir_xz.length_squared() > 0.01 else Vector2(0.0, -1.0)
 	user_shot_dir = Vector3(d.x, 0.0, d.y).normalized()
-	user_shot_name = _classify_shot_name(d, user_shot_foot, user_shot_loft)
-	# Timing quality peaks when ball is at z in [6.8, 8.7]
+	user_shot_name = shot_override if shot_override != "" else _classify_shot_name(d, user_shot_foot, user_shot_loft)
+	# Timing quality peaks when ball arrives at front-of-crease hitting zone z in [8.0, 9.2]
 	if live_phase == LivePhase.BALL_IN_FLIGHT:
-		var dist_to_sweet := absf(sim_ball.pos.z - 7.8)
-		user_shot_timing = clampf(1.0 - (dist_to_sweet / 6.2), 0.14, 0.99)
+		var dist_to_sweet := absf(sim_ball.pos.z - 8.65)
+		user_shot_timing = clampf(1.0 - (dist_to_sweet / 6.5), 0.16, 0.99)
 	else:
-		user_shot_timing = 0.18
+		user_shot_timing = 0.22
 
-	var loft_deg := 33.0 if user_shot_loft else 7.0
+	var loft_deg := 33.0 if user_shot_loft else 4.0
 	if user_shot_name == "DEFENSIVE":
-		loft_deg = 2.0
+		loft_deg = 1.0
+	elif user_shot_name in ["SWEEP", "REVERSE_SWEEP", "SCOOP"]:
+		loft_deg = 22.0 if user_shot_loft else 7.0
 	striker_3d.trigger_bat_swing(user_shot_name, user_shot_foot, user_shot_dir, loft_deg)
+
+func switch_manual_fielder() -> void:
+	if fielder_3ds.is_empty():
+		return
+	fielder_interceptor_idx = (maxi(0, fielder_interceptor_idx) + 1) % fielder_3ds.size()
 
 func request_run_between_wickets() -> void:
 	if live_phase == LivePhase.BALL_IN_OUTFIELD and not ball_caught_in_air and ball_boundary_type == DeliveryEvent.BoundaryType.NONE:
@@ -392,13 +488,29 @@ func trigger_manual_dive() -> void:
 	if live_phase == LivePhase.BALL_IN_OUTFIELD and fielder_interceptor_idx >= 0 and fielder_interceptor_idx < fielder_3ds.size():
 		fielder_3ds[fielder_interceptor_idx].set_anim(CricketPlayer3D.AnimState.DIVE)
 
-func start_slomo_replay() -> void:
+func move_manual_fielder(dir_xz: Vector2, delta: float) -> void:
+	if live_phase == LivePhase.BALL_IN_OUTFIELD and fielder_interceptor_idx >= 0 and fielder_interceptor_idx < fielder_3ds.size():
+		var f3d := fielder_3ds[fielder_interceptor_idx]
+		if dir_xz.length_squared() > 0.04:
+			var step := dir_xz.normalized() * 8.2 * delta
+			f3d.position.x += step.x
+			f3d.position.z += step.y
+			var tgt := Vector3(f3d.position.x + step.x * 5.0, 0.0, f3d.position.z + step.y * 5.0)
+			if Vector3(f3d.position.x, 0.0, f3d.position.z).distance_to(tgt) > 0.1:
+				f3d.look_at_from_position(Vector3(f3d.position.x, 0.0, f3d.position.z), tgt, Vector3.UP)
+			f3d.set_anim(CricketPlayer3D.AnimState.RUN)
+
+func start_slomo_replay(angle_mode: int = CricketCameraRig.CamMode.REPLAY_FRONT) -> void:
 	if replay_frames.size() < 4:
 		replay_finished.emit()
 		return
 	live_phase = LivePhase.SLOMO_REPLAY
 	replay_cursor = 0.0
-	cam_rig.set_mode(CricketCameraRig.CamMode.REPLAY_SLOMO, replay_frames[0])
+	cam_rig.set_mode(angle_mode, replay_frames[0])
+
+func set_replay_angle(angle_mode: int) -> void:
+	if live_phase == LivePhase.SLOMO_REPLAY:
+		cam_rig.set_mode(angle_mode, ball_3d.position)
 
 func start_drs_review() -> Dictionary:
 	if last_lbw_eval.is_empty():
@@ -462,7 +574,8 @@ func _release_delivery() -> void:
 
 	var base_spd := 36.0 if bowler == null else bowler.get_nominal_release_speed_mps()
 	var speed_mps := base_spd * planned_speed_norm
-	var arm_side := -0.35 if (bowler != null and bowler.is_left_arm_bowler()) else 0.35
+	var is_left := (bowler != null and bowler.is_left_arm_bowler())
+	var arm_side := (-0.42 if is_left else 0.42) * (1.0 if bowler_over_wicket else -1.0)
 	var release_pos := Vector3(arm_side, 2.04, -9.1)
 
 	var swing_x := 0.0
@@ -539,22 +652,32 @@ func _process_ball_in_flight(delta: float) -> void:
 		if sim_ball.has_bounced and not ball_3d.pitch_marker.visible:
 			ball_3d.show_pitch_marker(Vector2(sim_ball.first_bounce_pos.x, sim_ball.first_bounce_pos.z))
 
-		# Check Bat Collision inside hitting zone
-		if user_swing_triggered and not bat_checked_this_ball and sim_ball.pos.z >= 8.2 and sim_ball.pos.z <= 9.65:
-			bat_checked_this_ball = true
+		# Check Bat Collision across ENTIRE hitting corridor [8.10, 9.65] without locking out on early substeps!
+		if user_swing_triggered and not bat_checked_this_ball and sim_ball.pos.z >= 8.10 and sim_ball.pos.z <= 9.65:
 			var bat_obb := striker_3d.get_bat_obb()
-			# Broad-phase distance check + OBB swept check
 			var reach_dist := sim_ball.pos.distance_to(bat_obb["center"])
-			if reach_dist <= 0.72 and absf(sim_ball.pos.x - striker_3d.position.x) <= 0.95:
-				var loft_deg := 34.0 if user_shot_loft else 7.0
+			var diff_reach_bonus := 0.25 if match_state.difficulty <= 1 else 0.10
+			var hit_plane_z := 8.92 if user_shot_foot == "FRONT" else 9.25
+			var in_reach := (reach_dist <= 0.86 + diff_reach_bonus) or (absf(sim_ball.pos.z - hit_plane_z) <= 0.28 and absf(sim_ball.pos.x - striker_3d.position.x) <= 0.92 + diff_reach_bonus)
+			if in_reach and sim_ball.pos.y <= 1.65:
+				bat_checked_this_ball = true
+				var loft_deg := 34.0 if user_shot_loft else 3.5
 				var is_def := user_shot_name == "DEFENSIVE"
-				var local_x := clampf((sim_ball.pos.x - striker_3d.position.x) * 0.09, -0.052, 0.052)
-				if user_shot_timing < 0.30:
+				var foot_matched := true
+				if sim_ball.has_bounced:
+					if sim_ball.first_bounce_pos.z < 3.0 and user_shot_foot == "FRONT":
+						foot_matched = false
+					elif sim_ball.first_bounce_pos.z > 6.5 and user_shot_foot == "BACK":
+						foot_matched = false
+				var lateral_off := absf(sim_ball.pos.x - striker_3d.position.x * 0.4)
+				var local_x := clampf((sim_ball.pos.x - striker_3d.position.x * 0.3) * 0.06, -0.052, 0.052)
+				if user_shot_timing < 0.26 or lateral_off > 0.72:
 					local_x = 0.046 * (1.0 if sim_ball.pos.x >= 0.0 else -1.0)
 				var impact := BallPhysicsEngine.compute_bat_impact(
 					sim_ball.vel, Vector3(local_x, 0.0, 0.0), user_shot_dir, loft_deg,
-					1.0 if user_shot_loft else 0.85, user_shot_timing, striker, is_def
+					1.0 if user_shot_loft else 0.86, user_shot_timing, striker, is_def, foot_matched
 				)
+				sim_ball.pos.y = clampf(sim_ball.pos.y, 0.36, 1.05)
 				sim_ball.vel = impact["out_vel"]
 				sim_ball.is_edge = bool(impact["is_edge"])
 				sim_ball.hit_bat = true
@@ -562,6 +685,14 @@ func _process_ball_in_flight(delta: float) -> void:
 				sim_ball.bounce_count = 0
 				pending_event.shot_name = user_shot_name
 				if sfx_bat != null:
+					if sim_ball.is_edge:
+						sfx_bat.stream = wav_bat_edge
+					elif is_def:
+						sfx_bat.stream = wav_bat_defend
+					elif user_shot_loft:
+						sfx_bat.stream = wav_bat_loft
+					else:
+						sfx_bat.stream = wav_bat_sweet
 					sfx_bat.play()
 				_transition_to_outfield()
 				break
@@ -580,9 +711,9 @@ func _process_ball_in_flight(delta: float) -> void:
 			break
 
 		# Check Pad / LBW when passing striker crease
-		if not pad_checked_this_ball and not sim_ball.hit_bat and sim_ball.pos.z >= 8.92 and sim_ball.pos.z <= 9.35:
+		if not pad_checked_this_ball and not sim_ball.hit_bat and sim_ball.pos.z >= 8.98 and sim_ball.pos.z <= 9.35:
 			pad_checked_this_ball = true
-			if absf(sim_ball.pos.x - striker_3d.position.x * 0.2) <= 0.20 and sim_ball.pos.y <= 0.78 and sim_ball.pos.y >= 0.05:
+			if absf(sim_ball.pos.x - striker_3d.position.x * 0.15) <= 0.135 and sim_ball.pos.y <= 0.74 and sim_ball.pos.y >= 0.05:
 				var hand := striker.batting_hand if striker else PlayerData.Hand.RIGHT
 				var lbw := BallPhysicsEngine.evaluate_lbw_and_hawk_eye(
 					sim_ball.first_bounce_pos if sim_ball.has_bounced else planned_target_pos,
@@ -591,7 +722,7 @@ func _process_ball_in_flight(delta: float) -> void:
 					sim_ball.has_bounced, pitch_params, match_state.wind_vector, hand, user_swing_triggered
 				)
 				last_lbw_eval = lbw
-				if lbw["is_out"]:
+				if lbw["is_out"] and (not user_swing_triggered or user_shot_timing < 0.35):
 					pending_event.dismissal_type = DeliveryEvent.DismissalType.LBW
 					last_can_drs = true
 					if sfx_crowd != null:
@@ -616,9 +747,8 @@ func _transition_to_outfield() -> void:
 	outfield_bounce_count = 0
 	outfield_stop_timer = 0.0
 	fielder_interceptor_idx = -1
-	cam_rig.set_mode(CricketCameraRig.CamMode.FOLLOW_BALL, sim_ball.pos)
-	if is_user_batting():
-		user_running_requested = true # Responsive auto-attempt 1 run unless cancelled or boundary
+	cam_rig.set_mode(CricketCameraRig.CamMode.DYNAMIC_BALL, sim_ball.pos)
+	user_running_requested = true # Both user and AI start running naturally on outfield contact
 
 func _process_ball_in_outfield(delta: float) -> void:
 	var pitch_params := PitchConditions.get_params(match_state.pitch_type, match_state.weather, match_state.pitch_wear, match_state.ball_age_overs, match_state.dew_factor)
@@ -652,7 +782,7 @@ func _process_ball_in_outfield(delta: float) -> void:
 
 	# Animate batters running between wickets
 	if user_running_requested:
-		run_progress += delta * 0.40
+		run_progress += delta * 0.44
 		striker_3d.set_anim(CricketPlayer3D.AnimState.RUN)
 		non_striker_3d.set_anim(CricketPlayer3D.AnimState.RUN)
 		var dir_even := 1.0 if (active_runs_taken % 2 == 0) else -1.0
@@ -661,7 +791,11 @@ func _process_ball_in_outfield(delta: float) -> void:
 		if run_progress >= 1.0:
 			active_runs_taken += 1
 			run_progress = 0.0
-			if not is_user_batting() or active_runs_taken >= 2:
+			var dist_ball := sim_ball.pos.distance_to(Vector3(0, 0, 10.06))
+			if not is_user_batting():
+				if active_runs_taken >= 2 or dist_ball < 26.0:
+					user_running_requested = false
+			elif active_runs_taken >= 3:
 				user_running_requested = false
 
 	# Advance fielders visually & check catch/collection
@@ -695,26 +829,29 @@ func _process_ball_in_outfield(delta: float) -> void:
 			f3d.set_anim(CricketPlayer3D.AnimState.RUN)
 
 		var dist_now := Vector2(f3d.position.x, f3d.position.z).distance_to(b_xz)
-		var reach := 1.45 if f_data == null else lerpf(1.15, 1.90, float(f_data.fielding) / 99.0)
-		if outfield_bounce_count == 0 and sim_ball.pos.y <= 2.3 and dist_now <= reach:
+		var reach := 1.25 if f_data == null else lerpf(1.05, 1.55, float(f_data.fielding) / 99.0)
+		if outfield_bounce_count == 0 and outfield_stop_timer >= 0.32 and sim_ball.pos.y <= 2.3 and dist_now <= reach:
 			# Catch!
-			f3d.set_anim(CricketPlayer3D.AnimState.DIVE if dist_now > 1.25 else CricketPlayer3D.AnimState.CELEBRATE_WICKET)
+			f3d.set_anim(CricketPlayer3D.AnimState.DIVE if dist_now > 1.1 else CricketPlayer3D.AnimState.CELEBRATE_WICKET)
 			ball_caught_in_air = true
 			pending_event.dismissal_type = DeliveryEvent.DismissalType.CAUGHT
 			pending_event.fielder_id = str(fielder_slots[nearest_idx + 1]["id"])
+			if sfx_catch != null:
+				sfx_catch.play()
 			if sfx_crowd != null:
 				sfx_crowd.play()
 			stadium.trigger_crowd_cheer(2.8)
+			cam_rig.set_mode(CricketCameraRig.CamMode.CINEMATIC_CELEBRATION, f3d.position)
 			_finalize_delivery()
 			return
-		elif outfield_bounce_count >= 1 and sim_ball.pos.y <= 1.2 and dist_now <= reach:
+		elif outfield_bounce_count >= 1 and outfield_stop_timer >= 0.34 and sim_ball.pos.y <= 1.2 and dist_now <= reach:
 			# Fielded!
 			f3d.set_anim(CricketPlayer3D.AnimState.THROW)
 			pending_event.runs_off_bat = active_runs_taken
 			# Check run-out if batter mid-pitch!
-			if user_running_requested and run_progress > 0.15 and run_progress < 0.85:
+			if user_running_requested and run_progress > 0.18 and run_progress < 0.82:
 				var throw_acc := 0.65 if f_data == null else float(f_data.throwing) / 99.0
-				if rng.randf() < lerpf(0.25, 0.62, throw_acc):
+				if rng.randf() < lerpf(0.20, 0.52, throw_acc):
 					pending_event.dismissal_type = DeliveryEvent.DismissalType.RUN_OUT
 					pending_event.fielder_id = str(fielder_slots[nearest_idx + 1]["id"])
 					stadium.break_stumps(1)
@@ -736,6 +873,10 @@ func _finalize_delivery() -> void:
 	var striker := bat_team.get_player(inn.get_striker_id())
 	var bowler := bowl_team.get_player(inn.current_bowler_id)
 
+	var prev_batter_runs := 0
+	if striker != null and inn.batting_card.has(striker.id):
+		prev_batter_runs = int(inn.batting_card[striker.id]["runs"])
+
 	if bowler != null:
 		bowler.current_fatigue = minf(1.0, bowler.current_fatigue + 0.009)
 
@@ -745,9 +886,51 @@ func _finalize_delivery() -> void:
 	else:
 		apply_res = CricketRulesEngine.apply_delivery(match_state, pending_event)
 
-	var batter_runs := 0
+	var runs_scored := int(apply_res.get("total_runs", 0))
+	var wkt_fell := bool(apply_res.get("wicket_fell", false))
+	if wkt_fell:
+		partnership_runs = 0
+		partnership_balls = 0
+		consecutive_wickets += 1
+		if pending_event.dismissal_type == DeliveryEvent.DismissalType.BOWLED:
+			cam_rig.trigger_impact_shake(0.09)
+			cam_rig.set_mode(CricketCameraRig.CamMode.CINEMATIC_CELEBRATION, bowler_3d.position)
+	else:
+		partnership_runs += runs_scored
+		if pending_event.is_legal_delivery():
+			partnership_balls += 1
+		if pending_event.is_legal_delivery():
+			consecutive_wickets = 0
+
+	var batter_runs := prev_batter_runs
 	if striker != null and inn.batting_card.has(striker.id):
 		batter_runs = int(inn.batting_card[striker.id]["runs"])
+
+	var milestone := ""
+	if consecutive_wickets == 3:
+		milestone = "HAT-TRICK"
+	elif prev_batter_runs < 100 and batter_runs >= 100:
+		milestone = "CENTURY"
+		striker_3d.set_anim(CricketPlayer3D.AnimState.CELEBRATE_MILESTONE)
+		cam_rig.set_mode(CricketCameraRig.CamMode.CINEMATIC_MILESTONE, striker_3d.position)
+	elif prev_batter_runs < 50 and batter_runs >= 50:
+		milestone = "HALF_CENTURY"
+		striker_3d.set_anim(CricketPlayer3D.AnimState.CELEBRATE_MILESTONE)
+		cam_rig.set_mode(CricketCameraRig.CamMode.CINEMATIC_MILESTONE, striker_3d.position)
+
+	if pending_event.boundary_type == DeliveryEvent.BoundaryType.SIX:
+		cam_rig.trigger_impact_shake(0.06)
+
+	var timing_label := ""
+	if sim_ball.hit_bat:
+		if sim_ball.is_edge:
+			timing_label = "EDGED"
+		elif user_shot_timing >= 0.80:
+			timing_label = "PERFECT"
+		elif user_shot_timing >= 0.52:
+			timing_label = "GOOD"
+		else:
+			timing_label = "EARLY / LATE"
 
 	var comm_line := SoundAndCommentary.generate_commentary_line(
 		bowler.short_name if bowler else "Bowler",
@@ -763,6 +946,10 @@ func _finalize_delivery() -> void:
 		"event": pending_event,
 		"result": apply_res,
 		"commentary": comm_line,
+		"timing_label": timing_label,
+		"milestone": milestone,
+		"partnership_runs": partnership_runs,
+		"partnership_balls": partnership_balls,
 		"can_replay": replay_frames.size() >= 6,
 		"can_drs": last_can_drs and pending_event.dismissal_type == DeliveryEvent.DismissalType.LBW
 	}

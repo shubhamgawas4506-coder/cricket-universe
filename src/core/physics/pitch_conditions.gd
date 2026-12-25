@@ -6,7 +6,7 @@ static func get_params(pitch_type: String, weather: String, pitch_wear: float, b
 	var pitch_friction := 0.24
 	var seam_factor := 1.00
 	var spin_grip := 1.00
-	var outfield_drag := 3.10
+	var outfield_drag := 1.85
 	var air_swing_mult := 1.00
 
 	match pitch_type:
@@ -15,31 +15,31 @@ static func get_params(pitch_type: String, weather: String, pitch_wear: float, b
 			pitch_friction = 0.20
 			seam_factor = 0.55
 			spin_grip = 0.70
-			outfield_drag = 2.65
+			outfield_drag = 1.60
 		"GREEN":
 			restitution = 0.74
 			pitch_friction = 0.19
 			seam_factor = 1.45
 			spin_grip = 0.75
-			outfield_drag = 3.30
+			outfield_drag = 2.05
 		"DUSTY":
 			restitution = 0.62
 			pitch_friction = 0.36
 			seam_factor = 0.85
 			spin_grip = 1.55
-			outfield_drag = 2.95
+			outfield_drag = 1.85
 		"HARD":
 			restitution = 0.79
 			pitch_friction = 0.22
 			seam_factor = 0.95
 			spin_grip = 0.95
-			outfield_drag = 2.55
+			outfield_drag = 1.55
 		"DAMP":
 			restitution = 0.56
 			pitch_friction = 0.38
 			seam_factor = 1.20
 			spin_grip = 0.85
-			outfield_drag = 4.20
+			outfield_drag = 2.75
 
 	match weather:
 		"OVERCAST":

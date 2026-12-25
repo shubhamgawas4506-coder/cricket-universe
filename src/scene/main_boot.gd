@@ -8,6 +8,8 @@ var active_tournament: TournamentEngine
 var menu_shell: MenuShell
 var match_world: Match3DWorld
 var match_hud: MatchHUD
+var showcase_director: Node
+var menu_music_player: AudioStreamPlayer
 
 # Active context for post-match hookups
 var context_kind: String = "QUICK" # QUICK, TOURNAMENT, CAREER, PRACTICE
@@ -18,7 +20,13 @@ var current_match: MatchState
 
 func _ready() -> void:
 	get_window().set_theme(UITheme.build_theme())
+	get_tree().set_auto_accept_quit(false)
 	LocalStorageManager.ensure_dirs()
+	SoundAndCommentary.ensure_audio_buses()
+	menu_music_player = AudioStreamPlayer.new()
+	menu_music_player.stream = SoundAndCommentary.generate_menu_music_loop_wav()
+	menu_music_player.bus = "Music"
+	add_child(menu_music_player)
 	db = WorldDatabase.create_default_database()
 	_load_persistent_data()
 	_apply_runtime_settings()
@@ -27,6 +35,27 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_autosave_active_match()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if what == NOTIFICATION_WM_CLOSE_REQUEST and OS.get_name() != "Android":
+			_autosave_active_match()
+			get_tree().quit()
+			return
+		_handle_android_back()
+
+func _handle_android_back() -> void:
+	if showcase_director != null:
+		showcase_director.queue_free()
+		showcase_director = null
+		_show_main_menu()
+		return
+	if match_hud != null and match_hud.visible:
+		if match_hud.handle_back_navigation():
+			return
+	if menu_shell != null and menu_shell.visible:
+		if menu_shell.handle_back_navigation():
+			return
+	_autosave_active_match()
+	get_tree().quit()
 
 func _load_persistent_data() -> void:
 	var s_res := LocalStorageManager.load_with_recovery("settings", LocalStorageManager.default_settings())
@@ -70,15 +99,16 @@ func _apply_runtime_settings() -> void:
 	if not dyn_res and preset >= 2:
 		scale = 1.0
 	get_viewport().scaling_3d_scale = scale
+	SoundAndCommentary.apply_audio_volumes(settings)
 
-	var vol := clampf(float(settings.get("master_volume", 0.85)), 0.0, 1.0)
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, vol)))
 	if match_world != null:
 		match_world.set_graphics_preset(preset)
 		match_world.commentary_enabled = bool(settings.get("commentary_enabled", true))
 
 func _show_main_menu() -> void:
 	_teardown_match_view()
+	if menu_music_player != null and not menu_music_player.playing:
+		menu_music_player.play()
 	if menu_shell == null:
 		menu_shell = MenuShell.new()
 		add_child(menu_shell)
@@ -89,6 +119,8 @@ func _show_main_menu() -> void:
 		menu_shell.launch_tournament_match.connect(_on_launch_tournament_match)
 		menu_shell.launch_career_match.connect(_on_launch_career_match)
 		menu_shell.launch_practice_mode.connect(_on_launch_practice_mode)
+		if menu_shell.has_signal("launch_showcase_mode"):
+			menu_shell.launch_showcase_mode.connect(_on_launch_showcase_mode)
 		menu_shell.settings_applied.connect(func(s: Dictionary) -> void:
 			settings = s
 			_apply_runtime_settings()
@@ -98,6 +130,9 @@ func _show_main_menu() -> void:
 	menu_shell.refresh_resume_banner()
 
 func _teardown_match_view() -> void:
+	if showcase_director != null:
+		showcase_director.queue_free()
+		showcase_director = null
 	if match_hud != null:
 		match_hud.queue_free()
 		match_hud = null
@@ -105,8 +140,22 @@ func _teardown_match_view() -> void:
 		match_world.queue_free()
 		match_world = null
 
+func _on_launch_showcase_mode() -> void:
+	if menu_music_player != null and menu_music_player.playing:
+		menu_music_player.stop()
+	if menu_shell != null:
+		menu_shell.visible = false
+	_teardown_match_view()
+	var sc := ShowcaseDirector.new()
+	showcase_director = sc
+	add_child(sc)
+	sc.showcase_finished.connect(_show_main_menu)
+	sc.start(db, settings)
+
 func _launch_3d_match(state: MatchState, user_team_id: String, p_practice: bool = false, p_practice_kind: String = "BATTING") -> void:
 	current_match = state
+	if menu_music_player != null and menu_music_player.playing:
+		menu_music_player.stop()
 	if menu_shell != null:
 		menu_shell.visible = false
 	_teardown_match_view()
@@ -127,6 +176,15 @@ func _launch_3d_match(state: MatchState, user_team_id: String, p_practice: bool 
 		_autosave_active_match()
 		_show_main_menu()
 	)
+	match_hud.settings_changed_in_match.connect(func(p: int, f: int, cam_name: String) -> void:
+		if p >= 0: settings["graphics_preset"] = p
+		if f > 0: settings["target_fps"] = f
+		if cam_name != "":
+			settings["camera_preset"] = cam_name
+			settings["camera_mode"] = cam_name
+		LocalStorageManager.save_atomic("settings", settings)
+		_apply_runtime_settings()
+	)
 
 	var st_data: Dictionary = db.stadiums.get(state.stadium_id, db.stadiums["mumbai_marine"])
 	match_world.start_match_view(
@@ -135,9 +193,10 @@ func _launch_3d_match(state: MatchState, user_team_id: String, p_practice: bool 
 		user_team_id,
 		int(settings.get("graphics_preset", 2)),
 		p_practice,
-		p_practice_kind
+		p_practice_kind,
+		not p_practice
 	)
-	match_hud.bind_world(match_world, str(settings.get("control_mode", "HYBRID")))
+	match_hud.bind_world(match_world, str(settings.get("control_mode", "HYBRID")), settings)
 
 func _on_launch_quick_match(cfg: Dictionary) -> void:
 	context_kind = "QUICK"

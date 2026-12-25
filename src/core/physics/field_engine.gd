@@ -195,13 +195,16 @@ static func simulate_fielding_outcome(
 			var fp_data: PlayerData = f.get("player", null)
 			var catch_attr := 0.65 if fp_data == null else float(fp_data.catching) / 99.0
 			var field_attr := 0.65 if fp_data == null else float(fp_data.fielding) / 99.0
-			var reach := 1.45 if is_wk else lerpf(1.15, 2.05, field_attr)
+			var reach := 1.15 if is_wk else lerpf(0.95, 1.45, field_attr)
+			var dive_reach := 1.35 if is_wk else lerpf(1.25, 1.85, field_attr)
 
 			# Catch check (aerial before any ground bounce after bat hit)
-			if bounce_count_after_hit == 0 and sim.pos.y >= 0.05 and sim.pos.y <= 2.35 and dist_ball <= reach:
-				var speed_penalty := clampf((sim.vel.length() - 18.0) / 28.0, 0.0, 0.35)
-				var dive_penalty := 0.16 if dist_ball > 1.25 else 0.0
-				var catch_prob := clampf(0.55 + catch_attr * 0.42 - speed_penalty - dive_penalty, 0.22, 0.98)
+			if bounce_count_after_hit == 0 and sim.pos.y >= 0.14 and sim.pos.y <= 2.35 and dist_ball <= dive_reach:
+				var speed_penalty := clampf((sim.vel.length() - 16.0) / 24.0, 0.0, 0.42)
+				var reaction_mult := 0.28 if (elapsed < 0.34 and not is_wk) else 1.0
+				var dive_penalty := 0.28 if dist_ball > reach else 0.0
+				var edge_boost := 0.18 if (ball_state.is_edge and is_wk) else 0.0
+				var catch_prob := clampf((0.46 + catch_attr * 0.42 + edge_boost - speed_penalty - dive_penalty) * reaction_mult, 0.10, 0.94)
 				if rng.randf() <= catch_prob:
 					caught = true
 					catcher_id = str(f.get("id", ""))
@@ -210,11 +213,11 @@ static func simulate_fielding_outcome(
 					break
 				else:
 					# Dropped / parried!
-					sim.vel *= 0.35
-					sim.vel.y = 1.5
-			# Ground fielding stop check
-			elif bounce_count_after_hit >= 1 and sim.pos.y <= 1.25 and dist_ball <= reach * 0.95:
-				var stop_prob := clampf(0.70 + field_attr * 0.28 - clampf(sim.vel.length() / 45.0, 0.0, 0.25), 0.35, 0.98)
+					sim.vel *= 0.42
+					sim.vel.y = 1.2
+			# Ground fielding stop check (human reaction delay >= 0.36s on bullet drives)
+			elif bounce_count_after_hit >= 1 and elapsed >= 0.36 and sim.pos.y <= 1.20 and dist_ball <= dive_reach * 0.90:
+				var stop_prob := clampf(0.66 + field_attr * 0.28 - clampf(sim.vel.length() / 38.0, 0.0, 0.28), 0.30, 0.94)
 				if rng.randf() <= stop_prob:
 					stopped_by_id = str(f.get("id", ""))
 					stop_pos = b_xz
@@ -228,22 +231,21 @@ static func simulate_fielding_outcome(
 	if not caught and boundary_type == DeliveryEvent.BoundaryType.NONE and stopped_by_id == "":
 		stop_pos = Vector2(sim.pos.x, sim.pos.z)
 
-	# Estimate realistic runs run between wickets before throw reaches stumps
+	# Estimate realistic runs run between wickets based on stop distance & return throw time
 	var runs_available := 0
 	var run_out_risk := 0.0
 	if not caught and boundary_type == DeliveryEvent.BoundaryType.NONE:
 		var throw_dist := stop_pos.distance_to(Vector2(0.0, 10.06))
-		var return_time := elapsed + (throw_dist / 26.0) + 0.45
-		# Approx 3.0s for 1st run, +2.6s for 2nd, +2.8s for 3rd
-		if return_time >= 2.7:
+		var return_time := elapsed + (throw_dist / 24.0) + 0.55
+		if throw_dist >= 13.5 or return_time >= 1.95:
 			runs_available = 1
-		if return_time >= 5.3:
+		if throw_dist >= 34.0 and return_time >= 3.25:
 			runs_available = 2
-		if return_time >= 8.2:
+		if throw_dist >= 52.0 and return_time >= 4.90:
 			runs_available = 3
-		if stopped_by_id == "" and sim.is_dead:
+		if stopped_by_id == "" and sim.is_dead and throw_dist >= 14.0:
 			runs_available = maxi(runs_available, 1)
-		run_out_risk = clampf(1.0 - (return_time - (2.7 if runs_available == 1 else 5.3)) * 0.7, 0.05, 0.65)
+		run_out_risk = clampf(0.18 - (return_time - (2.15 if runs_available == 1 else 3.65)) * 0.12, 0.02, 0.25)
 
 	return {
 		"caught": caught,

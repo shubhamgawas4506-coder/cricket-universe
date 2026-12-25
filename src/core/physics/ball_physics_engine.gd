@@ -289,17 +289,20 @@ static func compute_bat_impact(
 	shot_power_norm: float,
 	timing_quality: float, # 0.0 (terrible) .. 1.0 (perfect)
 	batter: PlayerData,
-	is_defensive: bool
+	is_defensive: bool,
+	foot_matched: bool = true
 ) -> Dictionary:
-	# Bat half width ~0.054m; sweet spot |local_x| <= 0.036m, |local_y| <= 0.16m
+	# Bat half width ~0.058m; sweet spot |local_x| <= 0.040m
 	var abs_x := absf(local_hit.x)
-	var is_edge := abs_x > 0.038 or timing_quality < 0.22
+	var edge_threshold := 0.043 if foot_matched else 0.035
+	var is_edge := abs_x > edge_threshold or timing_quality < 0.19
 
 	if is_edge:
-		# Edge deflection toward slips/gully/keeper (or inside edge onto pads/fine-leg)
+		# Edge deflection toward slips/gully/keeper (outside edge) or fine-leg/pads (inside edge)
 		var side_sign := 1.0 if local_hit.x >= 0.0 else -1.0
-		var edge_speed := clampf(ball_vel.length() * (0.42 + timing_quality * 0.25), 6.0, 22.0)
-		var edge_dir := Vector3(side_sign * 0.58, randf_range(0.18, 0.42), 0.72).normalized()
+		var edge_speed := clampf(ball_vel.length() * (0.45 + timing_quality * 0.22), 7.0, 23.5)
+		var elev := randf_range(0.14, 0.36) if loft_deg > 16.0 else randf_range(0.06, 0.22)
+		var edge_dir := Vector3(side_sign * 0.62, elev, 0.70).normalized()
 		return {
 			"out_vel": edge_dir * edge_speed,
 			"is_edge": true,
@@ -311,39 +314,40 @@ static func compute_bat_impact(
 		dir_xz = Vector3(0.0, 0.0, -1.0)
 	dir_xz = dir_xz.normalized()
 
-	var pwr_attr := float(batter.power) / 99.0 if batter != null else 0.65
-	var tech_attr := float(batter.batting_technique) / 99.0 if batter != null else 0.65
+	var pwr_attr := float(batter.power) / 99.0 if batter != null else 0.68
+	var tech_attr := float(batter.batting_technique) / 99.0 if batter != null else 0.68
 
 	if is_defensive:
-		var def_speed := lerpf(2.5, 6.2, timing_quality)
-		var def_dir := (dir_xz + Vector3(0.0, -0.25, 0.0)).normalized()
+		var def_speed := lerpf(2.8, 6.4, timing_quality)
+		var def_dir := (dir_xz + Vector3(0.0, -0.22, 0.0)).normalized()
 		return {
 			"out_vel": def_dir * def_speed,
 			"is_edge": false,
 			"quality": "DEFENSIVE"
 		}
 
-	# Sweet-spot degradation from toe/shoulder
-	var y_penalty := clampf(1.0 - maxf(0.0, absf(local_hit.y) - 0.14) * 1.4, 0.55, 1.0)
-	var eff_timing := clampf(timing_quality * y_penalty, 0.15, 1.0)
+	# Sweet-spot degradation from toe/shoulder or mismatched footwork
+	var y_penalty := clampf(1.0 - maxf(0.0, absf(local_hit.y) - 0.16) * 1.2, 0.62, 1.0)
+	var foot_mult := 1.0 if foot_matched else 0.84
+	var eff_timing := clampf(timing_quality * y_penalty * foot_mult, 0.18, 1.0)
 
-	# Speed calibrated so lofted sixes clear 68-92m with realistic velocity (26 - 35 m/s)
-	var max_exit_speed := lerpf(24.5, 34.5, pwr_attr * 0.7 + tech_attr * 0.3)
-	var exit_speed := max_exit_speed * lerpf(0.38, 1.0, eff_timing) * lerpf(0.55, 1.0, shot_power_norm)
+	# Calibrated exit speed: crisp drives race 19-27 m/s, lofted sixes carry 68-94 m (26-34.5 m/s)
+	var max_exit_speed := lerpf(24.5, 34.8, pwr_attr * 0.70 + tech_attr * 0.30)
+	var exit_speed := max_exit_speed * lerpf(0.42, 1.0, eff_timing) * lerpf(0.58, 1.0, shot_power_norm)
 
-	# Mistimed lofted shots pop straight up instead of clearing boundary!
+	# Mistimed lofted shots pop up shorter in the air for catching opportunities
 	var actual_loft_deg := loft_deg
-	if loft_deg > 18.0 and eff_timing < 0.52:
-		actual_loft_deg = lerpf(58.0, 38.0, eff_timing / 0.52)
-		exit_speed *= 0.62
+	if loft_deg > 18.0 and eff_timing < 0.50:
+		actual_loft_deg = lerpf(56.0, 36.0, eff_timing / 0.50)
+		exit_speed *= 0.64
 
-	var loft_rad := deg_to_rad(clampf(actual_loft_deg, -8.0, 68.0))
+	var loft_rad := deg_to_rad(clampf(actual_loft_deg, -6.0, 66.0))
 	var launch_dir := (dir_xz * cos(loft_rad) + Vector3.UP * sin(loft_rad)).normalized()
 	var quality_label := "GOOD"
-	if eff_timing >= 0.85:
+	if eff_timing >= 0.82:
 		quality_label = "PERFECT"
 	elif eff_timing < 0.45:
-		quality_label = "MISTIMED"
+		quality_label = "EARLY / LATE"
 
 	return {
 		"out_vel": launch_dir * exit_speed,

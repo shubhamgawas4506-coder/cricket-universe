@@ -108,32 +108,33 @@ static func simulate_single_ball(state: MatchState, rng: RandomNumberGenerator, 
 		var tech := 0.65 if striker == null else float(striker.batting_technique) / 99.0
 
 		# Contact vs Miss probability based on timing, ball movement & batter technique
-		var miss_chance := clampf(0.28 - tech * 0.16 - timing * 0.12 + absf(spin_turn + swing_x) * 0.03, 0.02, 0.35)
+		var miss_chance := clampf(0.11 - tech * 0.06 - timing * 0.04 + absf(spin_turn + swing_x) * 0.015, 0.015, 0.14)
 		if rng.randf() < miss_chance:
 			# Ball misses bat -> check Bowled or LBW or Stumped or Dot!
-			if absf(sim.pos.x) <= 0.115 and sim.pos.y <= 0.72 and sim.pos.y >= 0.0:
+			if absf(sim.pos.x) <= 0.105 and sim.pos.y <= 0.71 and sim.pos.y >= 0.0:
 				ev.dismissal_type = DeliveryEvent.DismissalType.BOWLED
-			elif absf(sim.pos.x) <= 0.16 and sim.pos.y <= 0.76:
+			elif absf(sim.pos.x) <= 0.135 and sim.pos.y <= 0.74:
 				var lbw := BallPhysicsEngine.evaluate_lbw_and_hawk_eye(
 					sim.first_bounce_pos, sim.pos, sim.vel, sim.spin_omega, sim.seam_deviation, sim.spin_turn_kick,
 					sim.has_bounced, pitch_params, state.wind_vector,
 					striker.batting_hand if striker else PlayerData.Hand.RIGHT,
 					shot["shot_name"] != "LEAVE"
 				)
-				if lbw["is_out"]:
+				if lbw["is_out"] and rng.randf() < 0.75:
 					ev.dismissal_type = DeliveryEvent.DismissalType.LBW
-				elif rng.randf() < 0.22:
+				elif rng.randf() < 0.28:
 					ev.extra_type = DeliveryEvent.ExtraType.LEG_BYE
 					ev.extra_runs_completed = 1
-			elif shot["foot"] == "FRONT" and bowler != null and bowler.is_spin_bowler() and timing < 0.30 and rng.randf() < 0.25:
+			elif shot["foot"] == "FRONT" and bowler != null and bowler.is_spin_bowler() and timing < 0.26 and rng.randf() < 0.20:
 				ev.dismissal_type = DeliveryEvent.DismissalType.STUMPED
 				ev.fielder_id = bowl_team.wicketkeeper_id
 		else:
-			var local_hit_x := 0.0 if timing >= 0.42 else rng.randf_range(0.041, 0.052) * (1.0 if rng.randf() > 0.5 else -1.0)
+			var local_hit_x := 0.0 if timing >= 0.34 else rng.randf_range(0.044, 0.053) * (1.0 if rng.randf() > 0.5 else -1.0)
 			var impact := BallPhysicsEngine.compute_bat_impact(
 				sim.vel, Vector3(local_hit_x, 0.0, 0.0), shot["shot_dir"], float(shot["loft_deg"]),
 				float(shot["power_norm"]), timing, striker, bool(shot["is_defensive"])
 			)
+			sim.pos.y = clampf(sim.pos.y, 0.35, 0.95)
 			sim.vel = impact["out_vel"]
 			sim.is_edge = bool(impact["is_edge"])
 			sim.hit_bat = true

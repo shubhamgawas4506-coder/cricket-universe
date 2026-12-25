@@ -91,13 +91,20 @@ static func load_with_recovery(key: String, default_payload: Dictionary = {}) ->
 	ensure_dirs()
 	var primary := _try_read_envelope(_save_path(key))
 	if primary["valid"]:
-		return {"ok": true, "recovered": false, "used_default": false, "data": primary["payload"]}
+		var d: Dictionary = primary["payload"]
+		for k in default_payload:
+			if not d.has(k):
+				d[k] = default_payload[k]
+		return {"ok": true, "recovered": false, "used_default": false, "data": d}
 
 	var backup := _try_read_envelope(_backup_path(key))
 	if backup["valid"]:
-		# Restore primary from healthy backup
-		save_atomic(key, backup["payload"])
-		return {"ok": true, "recovered": true, "used_default": false, "data": backup["payload"], "reason": primary["reason"]}
+		var b: Dictionary = backup["payload"]
+		for k in default_payload:
+			if not b.has(k):
+				b[k] = default_payload[k]
+		save_atomic(key, b)
+		return {"ok": true, "recovered": true, "used_default": false, "data": b, "reason": primary["reason"]}
 
 	return {"ok": true, "recovered": false, "used_default": true, "data": default_payload.duplicate(true)}
 
@@ -138,14 +145,24 @@ static func default_settings() -> Dictionary:
 		"target_fps": 60, # 30 or 60
 		"dynamic_resolution": true,
 		"shadows_enabled": true,
-		"crowd_density": 0.8,
+		"crowd_density": 0.85,
 		"master_volume": 0.85,
+		"music_volume": 0.55,
 		"sfx_volume": 0.90,
-		"ambience_volume": 0.70,
+		"crowd_volume": 0.72,
+		"ambience_volume": 0.72,
+		"commentary_volume": 0.85,
 		"commentary_enabled": true,
 		"control_mode": "HYBRID", # SWIPE, BUTTONS, HYBRID
+		"control_preset": "ADVANCED", # CLASSIC, ADVANCED
+		"left_handed_controls": false,
+		"control_sensitivity": 1.0,
 		"manual_fielding": false,
 		"auto_save": true,
 		"difficulty": 2, # Professional
-		"camera_mode": "BROADCAST" # BROADCAST, BATSMAN, BOWLER
+		"camera_preset": "BAT_FRONT_FACING",
+		"camera_mode": "BAT_FRONT_FACING",
+		"cam_height": 0.0,
+		"cam_dist": 0.0,
+		"cam_zoom": 0.0
 	}
