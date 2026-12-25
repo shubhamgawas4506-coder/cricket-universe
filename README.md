@@ -1,8 +1,8 @@
 # Cricket Universe — 3D Offline Android Cricket Simulation
 
 ## Direct Android APK Download (v1.0.0)
-- **Download from GitHub Release (Recommended):** [cricket-universe-v1.0-arm64.apk (26 MB)](https://github.com/shubhamgawas4506-coder/cricket-universe/releases/download/v1.0.0/cricket-universe-v1.0-arm64.apk)
-- **Direct Raw File in Repo:** [releases/cricket-universe-v1.0-arm64.apk](https://github.com/shubhamgawas4506-coder/cricket-universe/raw/main/releases/cricket-universe-v1.0-arm64.apk)
+- **Direct 1-Tap APK Download (26 MB):** [Download cricket-universe-v1.0-arm64.apk](https://github.com/shubhamgawas4506-coder/cricket-universe/raw/main/releases/cricket-universe-v1.0-arm64.apk)
+- **View APK File on GitHub:** [releases/cricket-universe-v1.0-arm64.apk](https://github.com/shubhamgawas4506-coder/cricket-universe/blob/main/releases/cricket-universe-v1.0-arm64.apk)
 
 ### Install on Android
 1. Tap one of the APK download links above on your Android phone (`arm64-v8a`, Android 7.0+ / API 24+).
