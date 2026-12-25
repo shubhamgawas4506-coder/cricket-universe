@@ -221,58 +221,61 @@ static func choose_ai_batting_shot(
 	if inn.wickets >= 7 and state.format.format_type != MatchFormat.FormatType.FIVE_OVER:
 		urgency *= 0.72
 
-	var attack_prob := clampf(urgency * 0.65 + aggression * 0.35 - (1.0 - composure) * 0.10, 0.15, 0.95)
-	var is_loft := rng.randf() < (attack_prob * 0.55)
+	var attack_prob := clampf(urgency * 0.60 + aggression * 0.35 - (1.0 - composure) * 0.08, 0.20, 0.94)
+	var loft_rate := 0.24 if state.format.format_type != MatchFormat.FormatType.TEST else 0.06
+	if inn.is_free_hit:
+		loft_rate = 0.68
+	var is_loft := rng.randf() < (attack_prob * loft_rate)
 	var is_defensive := (not is_loft) and (rng.randf() > attack_prob)
 
 	# Footwork & Shot selection from ball pitch
 	var foot := "FRONT" if length_z >= 4.2 else "BACK"
 	var shot_name := "STRAIGHT_DRIVE"
 	var shot_dir := Vector3(0.0, 0.0, -1.0)
-	var loft_deg := 8.0
+	var loft_deg := 3.0
 
 	if is_defensive and length_z > 3.6 and absf(line_x) < 0.22:
 		shot_name = "DEFENSIVE"
 		shot_dir = Vector3(0.15 * off_sign, 0.0, -1.0).normalized()
-		loft_deg = 2.0
+		loft_deg = 0.0
 	elif length_z < 3.4:
 		# Short ball -> Pull / Hook / Cut!
 		foot = "BACK"
 		if line_x > 0.12:
 			shot_name = "CUT"
-			shot_dir = Vector3(0.92 * off_sign, 0.0, 0.22).normalized()
-			loft_deg = 24.0 if is_loft else 7.0
+			shot_dir = Vector3(0.92 * off_sign, 0.0, rng.randf_range(0.05, 0.35)).normalized()
+			loft_deg = 26.0 if is_loft else 3.5
 		else:
 			shot_name = "HOOK" if ball_vel_at_crease.y > 0.5 else "PULL"
-			shot_dir = Vector3(-0.90 * off_sign, 0.0, -0.35).normalized()
-			loft_deg = 32.0 if is_loft else 10.0
+			shot_dir = Vector3(-0.88 * off_sign, 0.0, rng.randf_range(-0.48, -0.18)).normalized()
+			loft_deg = 31.0 if is_loft else 4.5
 	elif line_x > 0.15:
 		# Outside off -> Cover drive / Lofted extra cover / Square drive
 		shot_name = "LOFTED_COVER" if is_loft else "COVER_DRIVE"
-		shot_dir = Vector3(0.72 * off_sign, 0.0, -0.68).normalized()
-		loft_deg = 33.0 if is_loft else 8.0
+		shot_dir = Vector3(rng.randf_range(0.55, 0.85) * off_sign, 0.0, rng.randf_range(-0.78, -0.45)).normalized()
+		loft_deg = 33.0 if is_loft else 3.0
 	elif line_x < -0.10:
 		# On pads / leg side -> Flick / Leg Glance / Sweep
 		if absf(ball_vel_at_crease.z) < 28.0 and length_z > 5.0 and rng.randf() < 0.45:
 			shot_name = "SWEEP"
-			shot_dir = Vector3(-0.94 * off_sign, 0.0, 0.18).normalized()
-			loft_deg = 28.0 if is_loft else 6.0
+			shot_dir = Vector3(-0.92 * off_sign, 0.0, rng.randf_range(-0.08, 0.26)).normalized()
+			loft_deg = 29.0 if is_loft else 2.5
 		else:
 			shot_name = "FLICK"
-			shot_dir = Vector3(-0.68 * off_sign, 0.0, -0.72).normalized()
-			loft_deg = 31.0 if is_loft else 8.0
+			shot_dir = Vector3(rng.randf_range(-0.82, -0.52) * off_sign, 0.0, rng.randf_range(-0.82, -0.48)).normalized()
+			loft_deg = 32.0 if is_loft else 3.0
 	else:
 		# Straight / middle stump -> Straight Drive / On Drive / Lofted Straight
 		shot_name = "LOFTED_STRAIGHT" if is_loft else "STRAIGHT_DRIVE"
-		shot_dir = Vector3(rng.randf_range(-0.22, 0.22), 0.0, -0.98).normalized()
-		loft_deg = 35.0 if is_loft else 7.0
+		shot_dir = Vector3(rng.randf_range(-0.34, 0.34), 0.0, -0.94).normalized()
+		loft_deg = 34.0 if is_loft else 2.5
 
 	# Timing quality depends on difficulty + player skill
-	var diff_bases: Array[float] = [0.46, 0.58, 0.72, 0.83, 0.91]
+	var diff_bases: Array[float] = [0.54, 0.64, 0.75, 0.84, 0.91]
 	var diff_base: float = diff_bases[clampi(difficulty, 0, 4)]
-	var skill_mean: float = clampf(diff_base * 0.65 + (timing_attr * 0.20 + tech * 0.15), 0.25, 0.96)
-	var timing := clampf(rng.randfn(skill_mean, 0.16), 0.12, 0.99)
-	var power_norm := clampf(0.45 + attack_prob * 0.55, 0.35, 1.0)
+	var skill_mean: float = clampf(diff_base * 0.68 + (timing_attr * 0.20 + tech * 0.12), 0.34, 0.97)
+	var timing := clampf(rng.randfn(skill_mean, 0.14), 0.18, 0.99)
+	var power_norm := clampf(0.50 + attack_prob * 0.50, 0.40, 1.0)
 
 	return {
 		"shot_name": shot_name,

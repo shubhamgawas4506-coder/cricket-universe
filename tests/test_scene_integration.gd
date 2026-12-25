@@ -45,6 +45,19 @@ static func _test_3d_match_world_and_ui_boot(t: TestAssert, tree: SceneTree) -> 
 	t.ok(world.stadium != null and world.ball_3d != null and world.cam_rig != null, "3D stadium, ball & camera rig instantiated")
 	t.eq(world.fielder_3ds.size(), 9, "All 9 outfielder 3D rigs created")
 	t.ok(world.live_phase == Match3DWorld.LivePhase.BOWLER_RUNUP, "AI bowler starts runup when user batting")
+	t.eq(world.cam_rig.mode, CricketCameraRig.CamMode.BAT_FRONT_FACING, "Default batting camera is Front-Facing Batter")
+
+	world.set_camera_mode(CricketCameraRig.CamMode.SIDE_LEFT)
+	t.eq(world.cam_rig.mode, CricketCameraRig.CamMode.SIDE_LEFT, "Left-Side camera switches cleanly")
+	world.set_camera_mode(CricketCameraRig.CamMode.SIDE_RIGHT)
+	t.eq(world.cam_rig.mode, CricketCameraRig.CamMode.SIDE_RIGHT, "Right-Side camera switches cleanly")
+	world.set_camera_adjustments(0.2, 0.5, -2.0)
+	t.eq(CricketCameraRig.mode_label(CricketCameraRig.CamMode.BAT_FRONT_FACING), "Front-Facing Batter", "Front batter label matches")
+	world.set_camera_mode(CricketCameraRig.CamMode.BAT_FRONT_FACING)
+
+	t.ok(CharacterMeshBuilder.get_torso_mesh().get_surface_count() > 0, "Sculpted torso mesh generated")
+	t.ok(CharacterMeshBuilder.get_head_mesh().get_surface_count() > 0, "Sculpted head mesh generated")
+	t.ok(CharacterMeshBuilder.get_bat_blade_mesh().get_surface_count() > 0, "Sculpted bat blade mesh generated")
 
 	# Simulate 1.5 seconds of frames to verify release & flight without script errors
 	for _i in range(90):

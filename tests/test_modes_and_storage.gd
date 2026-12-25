@@ -34,8 +34,17 @@ static func _test_match_simulator_and_ai(t: TestAssert) -> void:
 	MatchSimulator.simulate_full_match(m, rng, CricketAI.Difficulty.PROFESSIONAL)
 	t.eq(m.phase, MatchState.Phase.COMPLETED, "Simulated 5-over match completes cleanly")
 	t.ok(m.innings_list.size() == 2, "Two innings recorded")
-	t.ok(m.innings_list[0].total_runs >= 10, "Realistic 5-over total (%d)" % m.innings_list[0].total_runs)
+	t.ok(m.innings_list[0].total_runs >= 20, "Realistic 5-over total (%d)" % m.innings_list[0].total_runs)
 	t.ok(m.result_text != "", "Result text populated: %s" % m.result_text)
+
+	var t20 := MatchState.new()
+	t20.format = MatchFormat.create_preset(MatchFormat.FormatType.T20)
+	t20.team_a = db.teams["int_ind_m"]
+	t20.team_b = db.teams["int_aus_m"]
+	MatchSimulator.simulate_full_match(t20, rng, CricketAI.Difficulty.PROFESSIONAL)
+	t.eq(t20.phase, MatchState.Phase.COMPLETED, "Simulated T20 match completes cleanly")
+	t.ok(t20.innings_list[0].total_runs >= 85, "Realistic T20 1st innings total (%d/%d)" % [t20.innings_list[0].total_runs, t20.innings_list[0].wickets])
+	t.ok(t20.innings_list[0].wickets < 10 or t20.innings_list[1].wickets < 10, "At least one T20 innings avoids 10-wicket collapse")
 
 static func _test_tournament_and_playoffs(t: TestAssert) -> void:
 	var db := WorldDatabase.create_default_database()
