@@ -43,6 +43,14 @@ var fielder_slots: Array[Dictionary] = [] # [{id, player, pos: Vector2, is_keepe
 var sfx_bat: AudioStreamPlayer
 var sfx_stump: AudioStreamPlayer
 var sfx_crowd: AudioStreamPlayer
+var sfx_catch: AudioStreamPlayer
+var sfx_footsteps: AudioStreamPlayer
+var sfx_umpire: AudioStreamPlayer
+var sfx_crowd_bed: AudioStreamPlayer
+var wav_bat_sweet: AudioStreamWAV
+var wav_bat_loft: AudioStreamWAV
+var wav_bat_edge: AudioStreamWAV
+var wav_bat_defend: AudioStreamWAV
 
 var live_phase: int = LivePhase.IDLE
 var sim_ball: BallPhysicsEngine.BallSimState = BallPhysicsEngine.BallSimState.new()
@@ -114,17 +122,48 @@ func _ensure_initialized() -> void:
 	_setup_audio()
 
 func _setup_audio() -> void:
+	SoundAndCommentary.ensure_audio_buses()
+	wav_bat_sweet = SoundAndCommentary.generate_bat_impact_wav("SWEET", 1.0)
+	wav_bat_loft = SoundAndCommentary.generate_bat_impact_wav("LOFT", 1.0)
+	wav_bat_edge = SoundAndCommentary.generate_bat_impact_wav("EDGE", 1.0)
+	wav_bat_defend = SoundAndCommentary.generate_bat_impact_wav("DEFEND", 0.9)
+
 	sfx_bat = AudioStreamPlayer.new()
-	sfx_bat.stream = SoundAndCommentary.generate_bat_crack_wav(1.0)
+	sfx_bat.stream = wav_bat_sweet
+	sfx_bat.bus = "SFX"
 	add_child(sfx_bat)
 
 	sfx_stump = AudioStreamPlayer.new()
 	sfx_stump.stream = SoundAndCommentary.generate_stump_rattle_wav()
+	sfx_stump.bus = "SFX"
 	add_child(sfx_stump)
 
 	sfx_crowd = AudioStreamPlayer.new()
 	sfx_crowd.stream = SoundAndCommentary.generate_crowd_cheer_wav(true)
+	sfx_crowd.bus = "Crowd"
 	add_child(sfx_crowd)
+
+	sfx_catch = AudioStreamPlayer.new()
+	sfx_catch.stream = SoundAndCommentary.generate_catch_glove_wav()
+	sfx_catch.bus = "SFX"
+	add_child(sfx_catch)
+
+	sfx_footsteps = AudioStreamPlayer.new()
+	sfx_footsteps.stream = SoundAndCommentary.generate_footsteps_turf_wav()
+	sfx_footsteps.bus = "SFX"
+	add_child(sfx_footsteps)
+
+	sfx_umpire = AudioStreamPlayer.new()
+	sfx_umpire.stream = SoundAndCommentary.generate_umpire_call_wav(false)
+	sfx_umpire.bus = "Commentary"
+	add_child(sfx_umpire)
+
+	sfx_crowd_bed = AudioStreamPlayer.new()
+	sfx_crowd_bed.stream = SoundAndCommentary.generate_crowd_bed_loop_wav()
+	sfx_crowd_bed.bus = "Crowd"
+	sfx_crowd_bed.volume_db = -8.0
+	sfx_crowd_bed.autoplay = true
+	add_child(sfx_crowd_bed)
 
 var preferred_batting_cam: int = CricketCameraRig.CamMode.BAT_FRONT_FACING
 var bowler_over_wicket: bool = true
@@ -407,7 +446,7 @@ func set_user_batting_foot(foot: String) -> void:
 func set_user_batting_loft(loft: bool) -> void:
 	user_shot_loft = loft
 
-func trigger_user_bat_swing(dir_xz: Vector2) -> void:
+func trigger_user_bat_swing(dir_xz: Vector2, shot_override: String = "") -> void:
 	if not is_user_batting() or user_swing_triggered:
 		return
 	if live_phase != LivePhase.BALL_IN_FLIGHT and live_phase != LivePhase.BOWLER_RUNUP:
@@ -418,7 +457,7 @@ func trigger_user_bat_swing(dir_xz: Vector2) -> void:
 	user_swing_triggered = true
 	var d := dir_xz.normalized() if dir_xz.length_squared() > 0.01 else Vector2(0.0, -1.0)
 	user_shot_dir = Vector3(d.x, 0.0, d.y).normalized()
-	user_shot_name = _classify_shot_name(d, user_shot_foot, user_shot_loft)
+	user_shot_name = shot_override if shot_override != "" else _classify_shot_name(d, user_shot_foot, user_shot_loft)
 	# Timing quality peaks when ball arrives at front-of-crease hitting zone z in [8.0, 9.2]
 	if live_phase == LivePhase.BALL_IN_FLIGHT:
 		var dist_to_sweet := absf(sim_ball.pos.z - 8.65)
@@ -429,7 +468,14 @@ func trigger_user_bat_swing(dir_xz: Vector2) -> void:
 	var loft_deg := 33.0 if user_shot_loft else 4.0
 	if user_shot_name == "DEFENSIVE":
 		loft_deg = 1.0
+	elif user_shot_name in ["SWEEP", "REVERSE_SWEEP", "SCOOP"]:
+		loft_deg = 22.0 if user_shot_loft else 7.0
 	striker_3d.trigger_bat_swing(user_shot_name, user_shot_foot, user_shot_dir, loft_deg)
+
+func switch_manual_fielder() -> void:
+	if fielder_3ds.is_empty():
+		return
+	fielder_interceptor_idx = (maxi(0, fielder_interceptor_idx) + 1) % fielder_3ds.size()
 
 func request_run_between_wickets() -> void:
 	if live_phase == LivePhase.BALL_IN_OUTFIELD and not ball_caught_in_air and ball_boundary_type == DeliveryEvent.BoundaryType.NONE:
@@ -639,6 +685,14 @@ func _process_ball_in_flight(delta: float) -> void:
 				sim_ball.bounce_count = 0
 				pending_event.shot_name = user_shot_name
 				if sfx_bat != null:
+					if sim_ball.is_edge:
+						sfx_bat.stream = wav_bat_edge
+					elif is_def:
+						sfx_bat.stream = wav_bat_defend
+					elif user_shot_loft:
+						sfx_bat.stream = wav_bat_loft
+					else:
+						sfx_bat.stream = wav_bat_sweet
 					sfx_bat.play()
 				_transition_to_outfield()
 				break
@@ -782,6 +836,8 @@ func _process_ball_in_outfield(delta: float) -> void:
 			ball_caught_in_air = true
 			pending_event.dismissal_type = DeliveryEvent.DismissalType.CAUGHT
 			pending_event.fielder_id = str(fielder_slots[nearest_idx + 1]["id"])
+			if sfx_catch != null:
+				sfx_catch.play()
 			if sfx_crowd != null:
 				sfx_crowd.play()
 			stadium.trigger_crowd_cheer(2.8)

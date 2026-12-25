@@ -349,6 +349,16 @@ func _save_customize() -> void:
 	teams_customized_saved.emit()
 	cust_status_lbl.text = "Saved profile & %s kit colors locally!" % t.name
 
+# Extended Settings refs
+var music_slider: HSlider
+var sfx_slider: HSlider
+var crowd_vol_slider: HSlider
+var comm_vol_slider: HSlider
+var cam_preset_opt: OptionButton
+var ctrl_preset_opt: OptionButton
+var left_hand_chk: CheckBox
+var sens_slider: HSlider
+
 func _build_settings() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -360,7 +370,7 @@ func _build_settings() -> void:
 	scroll.add_child(root)
 
 	var hdr := Label.new()
-	hdr.text = "GRAPHICS, PERFORMANCE & OFFLINE SETTINGS"
+	hdr.text = "GRAPHICS, AUDIO, CAMERA & CONTROLS SETTINGS"
 	hdr.add_theme_font_size_override("font_size", 22)
 	hdr.add_theme_color_override("font_color", UITheme.ACCENT_GOLD)
 	root.add_child(hdr)
@@ -396,28 +406,68 @@ func _build_settings() -> void:
 	_add_grid(g, "Shadows", shadows_chk)
 
 	crowd_slider = HSlider.new()
-	crowd_slider.min_value = 0.2
-	crowd_slider.max_value = 1.0
-	crowd_slider.step = 0.1
-	crowd_slider.value = float(settings.get("crowd_density", 0.8))
+	crowd_slider.min_value = 0.2; crowd_slider.max_value = 1.0; crowd_slider.step = 0.1
+	crowd_slider.value = float(settings.get("crowd_density", 0.85))
 	_add_grid(g, "Crowd Density", crowd_slider)
 
+	cam_preset_opt = OptionButton.new()
+	var cam_keys := ["BAT_FRONT_FACING", "BAT_BEHIND", "SIDE_LEFT", "SIDE_RIGHT", "BROADCAST", "BOWLER_CAM"]
+	var cam_labels := ["Front-Facing Batter (Default)", "Behind Batter", "Left-Side", "Right-Side", "TV Broadcast", "Bowler View"]
+	for lbl in cam_labels:
+		cam_preset_opt.add_item(lbl)
+	cam_preset_opt.selected = maxi(0, cam_keys.find(str(settings.get("camera_preset", "BAT_FRONT_FACING"))))
+	_add_grid(g, "Default Batting Camera", cam_preset_opt)
+
 	vol_slider = HSlider.new()
-	vol_slider.min_value = 0.0
-	vol_slider.max_value = 1.0
-	vol_slider.step = 0.05
+	vol_slider.min_value = 0.0; vol_slider.max_value = 1.0; vol_slider.step = 0.05
 	vol_slider.value = float(settings.get("master_volume", 0.85))
-	_add_grid(g, "Master Audio Volume", vol_slider)
+	_add_grid(g, "Master Volume", vol_slider)
+
+	music_slider = HSlider.new()
+	music_slider.min_value = 0.0; music_slider.max_value = 1.0; music_slider.step = 0.05
+	music_slider.value = float(settings.get("music_volume", 0.55))
+	_add_grid(g, "Menu Music Volume", music_slider)
+
+	sfx_slider = HSlider.new()
+	sfx_slider.min_value = 0.0; sfx_slider.max_value = 1.0; sfx_slider.step = 0.05
+	sfx_slider.value = float(settings.get("sfx_volume", 0.90))
+	_add_grid(g, "Gameplay SFX Volume", sfx_slider)
+
+	crowd_vol_slider = HSlider.new()
+	crowd_vol_slider.min_value = 0.0; crowd_vol_slider.max_value = 1.0; crowd_vol_slider.step = 0.05
+	crowd_vol_slider.value = float(settings.get("crowd_volume", 0.72))
+	_add_grid(g, "Stadium Crowd Ambience", crowd_vol_slider)
+
+	comm_vol_slider = HSlider.new()
+	comm_vol_slider.min_value = 0.0; comm_vol_slider.max_value = 1.0; comm_vol_slider.step = 0.05
+	comm_vol_slider.value = float(settings.get("commentary_volume", 0.85))
+	_add_grid(g, "Commentary & Calls Volume", comm_vol_slider)
 
 	comm_chk = CheckBox.new()
 	comm_chk.text = "Offline Dynamic Broadcast Commentary"
 	comm_chk.button_pressed = bool(settings.get("commentary_enabled", true))
-	_add_grid(g, "Commentary", comm_chk)
+	_add_grid(g, "Commentary Text", comm_chk)
 
 	ctrl_opt = OptionButton.new()
-	for cm in ["HYBRID (Swipe + Buttons)", "SWIPE", "BUTTONS"]:
+	for cm in ["HYBRID (Joystick + Buttons + Swipe)", "SWIPE", "BUTTONS"]:
 		ctrl_opt.add_item(cm)
-	_add_grid(g, "Touch Controls Mode", ctrl_opt)
+	_add_grid(g, "Touch Input Method", ctrl_opt)
+
+	ctrl_preset_opt = OptionButton.new()
+	ctrl_preset_opt.add_item("Advanced (All Shot Buttons + Special)")
+	ctrl_preset_opt.add_item("Classic (Streamlined 1-Tap)")
+	ctrl_preset_opt.selected = 1 if str(settings.get("control_preset", "ADVANCED")) == "CLASSIC" else 0
+	_add_grid(g, "Controls Preset", ctrl_preset_opt)
+
+	left_hand_chk = CheckBox.new()
+	left_hand_chk.text = "Left-Handed Controls Layout (Swap Sides)"
+	left_hand_chk.button_pressed = bool(settings.get("left_handed_controls", false))
+	_add_grid(g, "Handedness", left_hand_chk)
+
+	sens_slider = HSlider.new()
+	sens_slider.min_value = 0.6; sens_slider.max_value = 1.8; sens_slider.step = 0.1
+	sens_slider.value = float(settings.get("control_sensitivity", 1.0))
+	_add_grid(g, "Joystick Sensitivity", sens_slider)
 
 	diff_opt = OptionButton.new()
 	for d in ["Beginner", "Amateur", "Professional", "Expert", "Legendary"]:
@@ -462,14 +512,25 @@ func _add_grid(g: GridContainer, lbl: String, c: Control) -> void:
 	g.add_child(c)
 
 func _save_settings() -> void:
+	var cam_keys := ["BAT_FRONT_FACING", "BAT_BEHIND", "SIDE_LEFT", "SIDE_RIGHT", "BROADCAST", "BOWLER_CAM"]
 	settings["graphics_preset"] = gfx_opt.selected
 	settings["target_fps"] = 60 if fps_opt.selected == 1 else 30
 	settings["dynamic_resolution"] = dyn_res_chk.button_pressed
 	settings["shadows_enabled"] = shadows_chk.button_pressed
 	settings["crowd_density"] = crowd_slider.value
+	settings["camera_preset"] = cam_keys[clampi(cam_preset_opt.selected, 0, cam_keys.size() - 1)]
+	settings["camera_mode"] = settings["camera_preset"]
 	settings["master_volume"] = vol_slider.value
+	settings["music_volume"] = music_slider.value
+	settings["sfx_volume"] = sfx_slider.value
+	settings["crowd_volume"] = crowd_vol_slider.value
+	settings["ambience_volume"] = crowd_vol_slider.value
+	settings["commentary_volume"] = comm_vol_slider.value
 	settings["commentary_enabled"] = comm_chk.button_pressed
 	settings["control_mode"] = ["HYBRID", "SWIPE", "BUTTONS"][ctrl_opt.selected]
+	settings["control_preset"] = "CLASSIC" if ctrl_preset_opt.selected == 1 else "ADVANCED"
+	settings["left_handed_controls"] = left_hand_chk.button_pressed
+	settings["control_sensitivity"] = sens_slider.value
 	settings["difficulty"] = diff_opt.selected
 	LocalStorageManager.save_atomic("settings", settings)
 	settings_updated.emit(settings)
